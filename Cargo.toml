@@ -72,8 +72,8 @@ shellexpand = "3.1"
 rusqlite = { version = "0.32.1", features = ["bundled"] }
 r2d2 = "0.8.10"
 r2d2_sqlite = "0.25.0"
-pbkdf2 = "0.12"
-sha1 = "0.10"
+pbkdf2 = "0.13"
+sha1 = "0.11"
 cbc = "0.2"
 aes = "0.9.3"
 

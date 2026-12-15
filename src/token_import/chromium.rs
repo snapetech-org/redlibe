@@ -10,7 +10,7 @@ use aes_gcm::{
 };
 use base64::{engine::general_purpose, Engine as _};
 use cbc::cipher::{block_padding::Pkcs7, BlockModeDecrypt, KeyIvInit};
-use pbkdf2::pbkdf2_hmac;
+use pbkdf2::pbkdf2_hmac_array;
 use rusqlite::Connection;
 use serde_json::Value;
 use sha1::Sha1;
@@ -201,8 +201,7 @@ fn decrypt_cookie_legacy_cbc(enc: &[u8], password: &str, iterations: u32, host_k
 
 fn decrypt_legacy_cbc_bytes(enc: &[u8], password: &str, iterations: u32) -> Result<Vec<u8>, String> {
 	let cipher_bytes = if enc.starts_with(b"v10") || enc.starts_with(b"v11") { &enc[3..] } else { enc };
-	let mut key = [0u8; 16];
-	pbkdf2_hmac::<Sha1>(password.as_bytes(), b"saltysalt", iterations, &mut key);
+	let key = pbkdf2_hmac_array::<Sha1, 16>(password.as_bytes(), b"saltysalt", iterations);
 	let iv = [b' '; 16];
 	let mut buf = cipher_bytes.to_vec();
 	let decrypted = Aes128CbcDec::new((&key).into(), (&iv).into())
