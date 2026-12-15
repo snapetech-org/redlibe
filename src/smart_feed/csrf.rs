@@ -25,7 +25,7 @@ pub fn ensure_csrf_cookie(req: &Request<Body>, res: &mut Response<Body>) -> Stri
 		.secure(true)
 		.same_site(cookie::SameSite::Lax)
 		.max_age(cookie::time::Duration::days(90))
-		.finish();
+		.build();
 	res.insert_cookie(cookie);
 	token
 }
