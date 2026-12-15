@@ -57,7 +57,7 @@
 		<div class="thread_toolbar">
 			<a href="/r/{{ post.community }}" class="thread_back">← r/{{ post.community }}</a>
 			<div class="thread_toolbar_right">
-				<a href="{{ url }}?reader=1" class="thread_ctrl_btn">Reader mode</a>
+				<a href="{{ url_without_query }}?reader=1" class="thread_ctrl_btn">Reader mode</a>
 				<a {% if prefs.disable_visit_reddit_confirmation != "on" %}href="#popup"{% else %}href="https://reddit.com{{ post.permalink }}" rel="nofollow"{% endif %} class="thread_ctrl_btn">Open on Reddit</a>
 			</div>
 		</div>
@@ -95,8 +95,8 @@
 		{% if prefs.logged_in %}
 		<!-- Reply to post (top-level comment) -->
 		<div class="reply_to_post_wrapper">
-			<button type="button" class="reply_btn" id="reply_to_post_btn">Add a comment</button>
-			<div class="reply_form_wrapper" id="reply-to-post" hidden>
+			<details class="reply_box"><summary class="reply_btn" id="reply_to_post_btn">Add a comment</summary>
+			<div class="reply_form_wrapper" id="reply-to-post">
 				<form class="reply_form" method="POST" action="/comment">
 					<input type="hidden" name="parent" value="t3_{{ post.id }}">
 					<input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">
@@ -111,7 +111,7 @@
 					</div>
 				</form>
 			</div>
-		</div>
+		</details></div>
 		{% endif %}
 
 		<!-- COMMENTS -->
@@ -135,60 +135,4 @@
 		{%- endfor %}
 
 	</div>
-	<script>
-	(function() {
-		// Persist comment collapse state
-		document.querySelectorAll("details.comment_right[data-comment-id]").forEach(function(details) {
-			details.addEventListener("toggle", function() {
-				var id = this.getAttribute("data-comment-id");
-				if (!id) return;
-				var action = this.open ? "expand" : "collapse";
-				fetch("/comment-collapse", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "id=" + encodeURIComponent(id) + "&action=" + action, credentials: "same-origin" }).catch(function(){});
-			});
-		});
-		// Next/prev top-level comment
-		var threads = Array.prototype.slice.call(document.querySelectorAll(".thread[data-top-level-comment]"));
-		function scrollToThread(index) {
-			if (index >= 0 && index < threads.length) threads[index].scrollIntoView({ behavior: "smooth", block: "start" });
-		}
-		document.getElementById("comment_prev")?.addEventListener("click", function() {
-			var i = threads.findIndex(function(t) { return t.getBoundingClientRect().top >= -10; });
-			scrollToThread(i <= 0 ? threads.length - 1 : i - 1);
-		});
-		document.getElementById("comment_next")?.addEventListener("click", function() {
-			var i = threads.findIndex(function(t) { return t.getBoundingClientRect().top > 50; });
-			scrollToThread(i < 0 ? 0 : (i >= threads.length - 1 ? 0 : i + 1));
-		});
-		document.addEventListener("keydown", function(e) {
-			if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
-			if (e.key === "j") { document.getElementById("comment_next")?.click(); e.preventDefault(); }
-			else if (e.key === "k") { document.getElementById("comment_prev")?.click(); e.preventDefault(); }
-		});
-	})();
-	</script>
-	{% if prefs.logged_in %}
-	<script>
-	(function() {
-		document.getElementById("reply_to_post_btn")?.addEventListener("click", function() {
-			var el = document.getElementById("reply-to-post");
-			if (el) { el.hidden = !el.hidden; }
-		});
-		document.querySelectorAll(".reply_btn").forEach(function(btn) {
-			btn.addEventListener("click", function() {
-				var parent = btn.closest(".comment");
-				if (!parent) return;
-				var id = btn.getAttribute("data-parent-fullname")?.replace("t1_", "");
-				var wrapper = id ? parent.querySelector("#reply-" + id) : null;
-				if (wrapper) wrapper.hidden = !wrapper.hidden;
-			});
-		});
-		document.querySelectorAll(".reply_cancel_btn").forEach(function(btn) {
-			btn.addEventListener("click", function() {
-				var w = btn.closest(".reply_form_wrapper");
-				if (w) w.hidden = true;
-			});
-		});
-	})();
-	</script>
-	{% endif %}
 {% endblock %}

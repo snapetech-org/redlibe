@@ -77,7 +77,7 @@ pub async fn post(req: Request<Body>) -> Result<Response<Body>, String> {
 	if title.is_empty() {
 		return Err("Title is required.".to_string());
 	}
-	if title.len() > MAX_TITLE_LENGTH {
+	if title.chars().count() > MAX_TITLE_LENGTH {
 		return Err(format!("Title must be at most {} characters.", MAX_TITLE_LENGTH));
 	}
 	if kind == "link" {
@@ -87,7 +87,8 @@ pub async fn post(req: Request<Body>) -> Result<Response<Body>, String> {
 		if !url_link.starts_with("http://") && !url_link.starts_with("https://") {
 			return Err("URL must start with http:// or https://.".to_string());
 		}
-	} else if text.len() > MAX_TEXT_LENGTH {
+	}
+	if text.chars().count() > MAX_TEXT_LENGTH {
 		return Err(format!("Text must be at most {} characters.", MAX_TEXT_LENGTH));
 	}
 
@@ -99,7 +100,8 @@ pub async fn post(req: Request<Body>) -> Result<Response<Body>, String> {
 	);
 	if kind == "link" {
 		body_str.push_str(&format!("&url={}", percent_encoding::utf8_percent_encode(url_link, percent_encoding::NON_ALPHANUMERIC)));
-	} else {
+	}
+	if !text.is_empty() {
 		body_str.push_str(&format!("&text={}", percent_encoding::utf8_percent_encode(text, percent_encoding::NON_ALPHANUMERIC)));
 	}
 
@@ -120,16 +122,12 @@ pub async fn post(req: Request<Body>) -> Result<Response<Body>, String> {
 		}
 	}
 	let return_to = form.get("return_to").map(|s| s.as_str()).unwrap_or("/");
-	let return_to = if return_to.starts_with('/') && !return_to.starts_with("//") { return_to } else { "/" };
-	let redirect_url: String = if let Some(data) = json.and_then(|j| j.get("data")).and_then(|d| d.get("url")).and_then(|u| u.as_str()) {
-		if data.starts_with("http") {
-			return_to.to_string()
-		} else {
-			data.to_string()
-		}
-	} else {
-		format!("/r/{}", sub)
-	};
+	let redirect_url = json.and_then(|j| j.get("data"))
+		.and_then(|d| d.get("url")).and_then(|u| u.as_str())
+		.and_then(|u| url::Url::parse(u).ok())
+		.filter(|u| matches!(u.host_str(), Some("reddit.com" | "www.reddit.com" | "old.reddit.com")))
+		.map(|u| crate::vote::safe_return_to(u.path()).to_owned())
+		.unwrap_or_else(|| crate::vote::safe_return_to(return_to).to_owned());
 
 	let mut res = redirect(&redirect_url);
 	if let Some(s) = session_updated {

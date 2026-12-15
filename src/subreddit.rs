@@ -294,8 +294,8 @@ pub async fn community(req: Request<Body>) -> Result<Response<Body>, String> {
 		}
 		Ok(Response::builder().status(200).header("content-type", "text/html").body(html.into()).unwrap_or_default())
 	} else {
-		match Post::fetch(&path, quarantined).await {
-			Ok((mut posts, after)) => {
+		match Post::fetch_authed(&path, quarantined, &AuthContext::from_request(&req)).await {
+			Ok(((mut posts, after), updated)) => {
 				let (_, all_posts_filtered) = filter_posts(&mut posts, &filters);
 				filter_posts_by_content(&mut posts, &get_filter_keywords(&req), &get_filter_flairs(&req), &get_filter_domains(&req));
 				if setting(&req, "hide_read") == "on" {
@@ -328,7 +328,11 @@ pub async fn community(req: Request<Body>) -> Result<Response<Body>, String> {
 				if let Some(key) = render_cache_key.as_deref() {
 					render_cache_put(key, html.clone());
 				}
-				Ok(Response::builder().status(200).header("content-type", "text/html").body(html.into()).unwrap_or_default())
+				let mut result = Response::builder().status(200).header("content-type", "text/html").body(html.into()).unwrap_or_default();
+				if let Some(s) = updated {
+					crate::auth::update_session_cookie(&mut result, &s);
+				}
+				Ok(result)
 			}
 			Err(msg) => match msg.as_str() {
 				"quarantined" | "gated" => Ok(quarantine(&req, sub_name, &msg)),

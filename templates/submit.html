@@ -22,7 +22,7 @@
 			</select>
 			<label for="title">Title</label>
 			<input type="text" name="title" id="title" required maxlength="300" placeholder="Post title">
-			<div id="url_field" style="display: none;">
+			<div id="url_field">
 				<label for="url">URL</label>
 				<input type="url" name="url" id="url" placeholder="https://">
 			</div>
@@ -34,25 +34,4 @@
 		</form>
 	</div>
 </main>
-<script>
-(function() {
-	var kind = document.getElementById('kind');
-	var urlField = document.getElementById('url_field');
-	var textField = document.getElementById('text_field');
-	var urlInput = document.getElementById('url');
-	var textInput = document.getElementById('text');
-	function toggle() {
-		if (kind.value === 'link') {
-			urlField.style.display = 'block';
-			urlInput.required = true;
-			textInput.required = false;
-		} else {
-			urlField.style.display = 'none';
-			urlInput.required = false;
-		}
-	}
-	kind.addEventListener('change', toggle);
-	toggle();
-})();
-</script>
 {% endblock %}

@@ -1,7 +1,7 @@
 #![allow(clippy::cmp_owned)]
 
 // CRATES
-use crate::client::json;
+use crate::client::authed_json;
 use crate::config::get_setting;
 use crate::server::{RequestExt, ResponseExt};
 use crate::subreddit::{can_access_quarantine, quarantine};
@@ -63,9 +63,9 @@ pub async fn item(req: Request<Body>) -> Result<Response<Body>, String> {
 	let highlighted_comment = &req.param("comment_id").unwrap_or_default();
 
 	// Send a request to the url, receive JSON in response
-	match json(path, quarantined).await {
+	match authed_json(path, quarantined, &crate::auth::AuthContext::from_request(&req)).await {
 		// Otherwise, grab the JSON output from the request
-		Ok(response) => {
+		Ok((response, updated)) => {
 			// Parse the JSON into Post and Comment structs
 			let post = parse_post(&response[0]["data"]["children"][0]).await;
 
@@ -113,17 +113,21 @@ pub async fn item(req: Request<Body>) -> Result<Response<Body>, String> {
 			let reader_mode = param(&path_for_param, "reader").map(|s| s == "1" || s == "on").unwrap_or(false);
 
 			// Use the Post and Comment structs to generate a website to show users
-			Ok(template(&PostTemplate {
+			let mut result = template(&PostTemplate {
 				comments,
 				post,
-				url_without_query: url.clone().trim_end_matches(&format!("?q={query}&type=comment")).to_string(),
+				url_without_query: req.uri().path().to_owned(),
 				sort,
 				prefs: Preferences::new(&req),
 				single_thread,
 				url: req_url,
 				comment_query: query,
 				reader_mode,
-			}))
+			});
+			if let Some(s) = updated {
+				crate::auth::update_session_cookie(&mut result, &s);
+			}
+			Ok(result)
 		}
 		// If the Reddit API returns an error, exit and send error page to user
 		Err(msg) => {
@@ -315,6 +319,9 @@ fn build_comment(
 		parent_kind: parent_info[0].to_string(),
 		post_link: post_link.to_string(),
 		post_author: post_author.to_string(),
+		markdown: val(comment, "body"),
+		saved: data["saved"].as_bool().unwrap_or(false),
+		user_vote: data["likes"].as_bool().map_or(0, |v| if v { 1 } else { -1 }),
 		body,
 		author,
 		score: if data["score_hidden"].as_bool().unwrap_or_default() {

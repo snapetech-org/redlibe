@@ -4911,3 +4911,17 @@ main > * > footer > a:active {
 }
 
 /* ── end smart feed ───────────────────────────────────────── */
+
+/* Conversation controls */
+[hidden] { display: none !important; }
+.reply_box > summary { cursor: pointer; display: inline-flex; align-items: center; min-height: 44px; }
+.post_footer, .vote_buttons, .vote_form, .comment_actions { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; }
+.vote_buttons form { margin: 0; }
+.vote_buttons button, .post_local_tools button, .reply_form_actions button { min-width: 44px; min-height: 44px; }
+.vote_buttons button[aria-pressed=true] { background: var(--accent); color: var(--background); }
+.action_feedback { font-size: .9rem; padding: .4rem; overflow-wrap: anywhere; }
+.action_feedback[role=alert] { border-inline-start: 3px solid var(--accent); }
+.thread { scroll-margin-top: 7rem; }
+@media (prefers-reduced-motion: reduce) {
+	*, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

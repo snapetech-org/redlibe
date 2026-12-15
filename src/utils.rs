@@ -341,6 +341,8 @@ pub struct Post {
 	pub title: String,
 	pub community: String,
 	pub body: String,
+	pub markdown: String,
+	pub saved: bool,
 	pub author: Author,
 	pub permalink: String,
 	pub link_title: String,
@@ -399,6 +401,8 @@ impl Post {
 				id: val(post, "id"),
 				title,
 				community: val(post, "subreddit"),
+				markdown: val(post, "selftext"),
+				saved: post["data"]["saved"].as_bool().unwrap_or(false),
 				body,
 				author: Author {
 					name: val(post, "author"),
@@ -491,6 +495,7 @@ impl Post {
 #[template(path = "comment.html")]
 /// Comment with content, post, score and data/time that it was posted
 pub struct Comment {
+	pub user_vote: i8,
 	pub id: String,
 	pub kind: String,
 	pub parent_id: String,
@@ -498,6 +503,8 @@ pub struct Comment {
 	pub post_link: String,
 	pub post_author: String,
 	pub body: String,
+	pub markdown: String,
+	pub saved: bool,
 	pub author: Author,
 	pub score: (String, String),
 	pub rel_time: String,
@@ -1194,6 +1201,8 @@ pub async fn parse_post(post: &Value) -> Post {
 		id: val(post, "id"),
 		title: val(post, "title"),
 		community: val(post, "subreddit"),
+		markdown: val(post, "selftext"),
+		saved: post["data"]["saved"].as_bool().unwrap_or(false),
 		body,
 		author: Author {
 			name: val(post, "author"),

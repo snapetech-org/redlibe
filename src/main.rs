@@ -303,7 +303,7 @@ async fn main() {
 		"X-Frame-Options" => "DENY",
 		"X-XSS-Protection" => "0",
 		"Permissions-Policy" => "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
-		"Content-Security-Policy" => "default-src 'none'; font-src 'self'; script-src 'self' blob:; manifest-src 'self'; media-src 'self' data: blob: about:; style-src 'self' 'unsafe-inline'; base-uri 'none'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; connect-src 'self'; worker-src blob:;"
+		"Content-Security-Policy" => "default-src 'none'; font-src 'self'; script-src 'self' blob:; manifest-src 'self'; media-src 'self' data: blob: about:; style-src 'self' 'unsafe-inline'; base-uri 'none'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; connect-src 'self'; worker-src 'self' blob:;"
 	};
 
 	if let Some(expire_time) = hsts {
@@ -355,6 +355,7 @@ async fn main() {
 	app
 		.at("/settings.js")
 		.get(|_| resource(include_str!("../static/settings.js"), "text/javascript", false).boxed());
+	app.at("/actions.js").get(|_| resource(include_str!("../static/actions.js"), "text/javascript", false).boxed());
 	app.at("/power.js").get(|_| resource(include_str!("../static/power.js"), "text/javascript", false).boxed());
 	app.at("/upstream-metrics.json").get(|_| {
 		async {

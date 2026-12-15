@@ -94,23 +94,21 @@
 {% endif %}
 {%- endmacro %}
 
-{% macro vote_buttons(thing_id, user_vote, permalink, csrf_token) -%}
+{% macro vote_buttons(prefix, id, user_vote, saved, permalink, csrf_token) -%}
 {% if prefs.logged_in %}
 <div class="vote_buttons">
 	<form method="POST" action="/vote" class="vote_form">
-		<input type="hidden" name="thing_id" value="{{ thing_id }}">
-		<input type="hidden" name="return_to"  value="{{ permalink }}">
+		<input type="hidden" name="thing_id" value="{{ prefix }}{{ id }}">
+		<input type="hidden" name="return_to" value="{{ permalink }}">
 		<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-		<button type="submit" name="dir" value="1"
-			class="upvote{% if user_vote == 1 %} active{% endif %}"
-			title="Upvote">▲</button>
-		<button type="submit" name="dir" value="-1"
-			class="downvote{% if user_vote == -1 %} active{% endif %}"
-			title="Downvote">▼</button>
-		{% if user_vote != 0 %}
-		<button type="submit" name="dir" value="0"
-			class="unvote" title="Remove vote">×</button>
-		{% endif %}
+		<button type="submit" name="dir" value="{% if user_vote == 1 %}0{% else %}1{% endif %}" aria-pressed="{{ user_vote == 1 }}" aria-label="Upvote" class="upvote">▲</button>
+		<button type="submit" name="dir" value="{% if user_vote == -1 %}0{% else %}-1{% endif %}" aria-pressed="{{ user_vote == -1 }}" aria-label="Downvote" class="downvote">▼</button>
+	</form>
+	<form method="POST" action="/save">
+		<input type="hidden" name="thing_id" value="{{ prefix }}{{ id }}">
+		<input type="hidden" name="return_to" value="{{ permalink }}">
+		<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+		<button type="submit" name="action" value="{% if saved %}unsave{% else %}save{% endif %}" aria-pressed="{{ saved }}">{% if saved %}Saved on Reddit{% else %}Save on Reddit{% endif %}</button>
 	</form>
 </div>
 {% endif %}
@@ -119,7 +117,7 @@
 {% macro post(post) -%}
 {% set post_should_be_blurred = post.flags.spoiler && prefs.blur_spoiler=="on" -%}
 <!-- POST CONTENT -->
-<div class="post highlighted{% if post_should_be_blurred %} post_blurred{% endif %}" data-post-permalink="{{ post.permalink }}" data-post-title="{{ post.title }}" data-post-community="{{ post.community }}">
+<div class="post highlighted{% if post_should_be_blurred %} post_blurred{% endif %}" data-post-id="t3_{{ post.id }}" data-post-permalink="{{ post.permalink }}" data-post-title="{{ post.title }}" data-post-community="{{ post.community }}">
 	<p class="post_header">
 		<a class="post_subreddit" href="/r/{{ post.community }}">r/{{ post.community }}</a>
 		<span class="dot">&bull;</span>
@@ -277,7 +275,7 @@
 						<input type="hidden" name="action" value="edit">
 						<input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">
 						<input type="hidden" name="return_to" value="{{ post.permalink }}">
-						<textarea name="text" rows="8" required>{{ post.body|e }}</textarea>
+						<textarea name="text" rows="8" required>{{ post.markdown }}</textarea>
 						<button type="submit" class="submit">Save</button>
 					</form>
 				</details>
@@ -285,6 +283,7 @@
 			{% endif %}
 			{% endif %}
 		</ul>
+		{% call vote_buttons("t3_", post.id, post.user_vote, post.saved, post.permalink, prefs.csrf_token) %}
 		<div class="post_local_tools" aria-label="Local tools">
 			<button type="button" class="local_readlater_btn">Read later</button>
 			<button type="button" class="local_tag_btn">Tag</button>
@@ -418,6 +417,7 @@
 
 	<div class="post_footer">
 		<a href="{{ post.permalink }}" class="post_comments" title="{{ post.comments.1 }} {% if post.comments.1 == "1" %}comment{% else %}comments{% endif %}">{{ post.comments.0 }} {% if post.comments.1 == "1" %}comment{% else %}comments{% endif %}</a>
+		{% call vote_buttons("t3_", post.id, post.user_vote, post.saved, post.permalink, prefs.csrf_token) %}
 		<div class="post_local_tools" aria-label="Local tools">
 			<button type="button" class="local_readlater_btn">Read later</button>
 			<button type="button" class="local_tag_btn">Tag</button>

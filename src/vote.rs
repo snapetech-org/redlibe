@@ -110,6 +110,9 @@ pub async fn save(req: Request<Body>) -> Result<Response<Body>, String> {
 	let raw_return_to = form.get("return_to").map(|s| s.as_str()).unwrap_or("/");
 	let return_to = safe_return_to(raw_return_to);
 
+	if !thing_id.starts_with("t1_") && !thing_id.starts_with("t3_") {
+		return Err("Unknown post or comment.".into());
+	}
 	let endpoint = if action == "unsave" { "/api/unsave" } else { "/api/save" };
 	let body_str = format!("id={}", percent_encoding::utf8_percent_encode(thing_id, percent_encoding::NON_ALPHANUMERIC));
 

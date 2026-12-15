@@ -942,11 +942,20 @@ async fn authed_post_with_bearer(path: String, body_str: String, bearer: &str) -
 	let status = response.status();
 	let bytes = body::to_bytes(response.into_body()).await.map_err(|e| e.to_string())?;
 
+	if status == hyper::StatusCode::UNAUTHORIZED {
+		return Ok((serde_json::json!({"error":401,"message":"Unauthorized"}), None));
+	}
+	if !status.is_success() {
+		return Err(format!("Reddit declined the request ({status})."));
+	}
 	if bytes.is_empty() || &bytes[..] == b"{}" {
 		return Ok((Value::Object(Default::default()), None));
 	}
 
 	let json: Value = serde_json::from_slice(&bytes).map_err(|e| format!("Failed to parse POST response: {e} | status={status}"))?;
+	if let Some(error) = json["json"]["errors"].as_array().and_then(|errors| errors.first()) {
+		return Err(format!("Reddit: {}", error[1].as_str().unwrap_or("The change was declined.")));
+	}
 	Ok((json, None))
 }
 

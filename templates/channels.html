@@ -30,7 +30,7 @@
       <a href="/reader/{{ ch.slug }}" class="channel_name">{{ ch.title }}</a>
       <span class="channel_actions">
         <a href="/channels/{{ ch.slug }}" class="channel_edit_btn">Edit</a>
-        <form action="/channels/{{ ch.slug }}/delete" method="POST" class="channel_delete_form" onsubmit="return confirm('Delete channel {{ ch.title }}?')">
+        <form action="/channels/{{ ch.slug }}/delete" method="POST" class="channel_delete_form" data-confirm="Delete this channel?">
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <button type="submit" class="channel_delete_btn">Delete</button>
         </form>

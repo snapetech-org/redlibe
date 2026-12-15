@@ -48,7 +48,7 @@ pub async fn submit(req: Request<Body>) -> Result<Response<Body>, String> {
 	if text.is_empty() {
 		return Err("Comment text cannot be empty".to_string());
 	}
-	if text.len() > MAX_COMMENT_LENGTH {
+	if text.chars().count() > MAX_COMMENT_LENGTH {
 		return Err(format!("Comment too long (max {} characters)", MAX_COMMENT_LENGTH));
 	}
 

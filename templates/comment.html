@@ -42,7 +42,7 @@
 		{% endif %}
 		{% if prefs.logged_in %}
 		<div class="comment_actions">
-			<button type="button" class="reply_btn" data-parent-fullname="t1_{{ id }}" data-return-to="{{ post_link }}{{ id }}/">Reply</button>
+			{% call utils::vote_buttons("t1_", id, user_vote, saved, post_link, prefs.csrf_token) %}
 			{% if author.name != "[deleted]" && author.name == prefs.username %}
 			<form method="POST" action="/edit" class="inline_form edit_delete_form">
 				<input type="hidden" name="thing_id" value="t1_{{ id }}">
@@ -58,13 +58,14 @@
 					<input type="hidden" name="action" value="edit">
 					<input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">
 					<input type="hidden" name="return_to" value="{{ post_link }}{{ id }}/">
-					<textarea name="text" rows="6" required>{{ body|e }}</textarea>
+					<textarea name="text" rows="6" required>{{ markdown }}</textarea>
 					<button type="submit" class="submit">Save</button>
 				</form>
 			</details>
 			{% endif %}
 		</div>
-		<div class="reply_form_wrapper" id="reply-{{ id }}" hidden>
+		<details class="reply_box"><summary class="reply_btn" data-parent-fullname="t1_{{ id }}">Reply</summary>
+		<div class="reply_form_wrapper" id="reply-{{ id }}">
 			<form class="reply_form" method="POST" action="/comment">
 				<input type="hidden" name="parent" value="t1_{{ id }}">
 				<input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">
@@ -78,7 +79,7 @@
 					<button type="button" class="reply_cancel_btn">Cancel</button>
 				</div>
 			</form>
-		</div>
+		</div></details>
 		{% endif %}
 		<blockquote class="replies">{% for c in replies -%}{{ c.render().unwrap()|safe }}{%- endfor %}
 		</blockquote>
