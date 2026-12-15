@@ -15,28 +15,78 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 	let cfg_dir = desktop_config_dir().ok_or("Could not determine desktop config directory")?;
 	fs::create_dir_all(&cfg_dir)?;
 
+	let stop = env::args().any(|arg| arg == "--stop");
+	let page = if env::args().any(|arg| arg == "--saved") { "/saved" } else { "/" };
+	let port_file = cfg_dir.join("launcher.port");
+	let stop_file = cfg_dir.join("launcher.stop");
+	let lock = fs::OpenOptions::new()
+		.create(true)
+		.read(true)
+		.write(true)
+		.truncate(false)
+		.open(cfg_dir.join("launcher.lock"))?;
+	match lock.try_lock() {
+		Ok(()) => {}
+		Err(fs::TryLockError::WouldBlock) => {
+			// A second click should always open the existing origin and its saved links.
+			if stop {
+				fs::write(stop_file, [])?;
+				return Ok(());
+			}
+			let deadline = Instant::now() + Duration::from_secs(15);
+			while Instant::now() < deadline {
+				if let Some(port) = fs::read_to_string(&port_file)
+					.ok()
+					.and_then(|s| s.parse::<u16>().ok())
+					.filter(|port| (18080..18105).contains(port))
+				{
+					if TcpStream::connect(("127.0.0.1", port)).is_ok() {
+						open_url(&format!("http://127.0.0.1:{port}{page}"))?;
+						return Ok(());
+					}
+				}
+				thread::sleep(Duration::from_millis(150));
+			}
+			return Err("Redlibe is already starting. Try again in a moment.".into());
+		}
+		Err(fs::TryLockError::Error(e)) => return Err(e.into()),
+	}
+	if stop {
+		return Ok(());
+	}
+	let _ = fs::remove_file(&port_file);
+	let _ = fs::remove_file(&stop_file);
 	let session_secret = ensure_session_secret(&cfg_dir)?;
 	ensure_desktop_config_file(&cfg_dir)?;
-
 	let port = choose_port(18080, 25)?;
-	let url = format!("http://127.0.0.1:{port}/");
+	let url = format!("http://127.0.0.1:{port}{page}");
 	let mut child = spawn_server(&cfg_dir, &session_secret, port)?;
-
-	match wait_for_server(port, Duration::from_secs(15)) {
-		Ok(()) => {
-			let _ = open_url(&url);
+	let outcome = (|| -> Result<(), Box<dyn std::error::Error>> {
+		wait_for_server(port, Duration::from_secs(15), &mut child)?;
+		fs::write(&port_file, port.to_string())?;
+		println!("Open Redlibe at {url}");
+		if let Err(e) = open_url(&url) {
+			eprintln!("Open {url} in a browser. {e}");
 		}
-		Err(e) => {
-			let _ = child.kill();
-			return Err(Box::<dyn std::error::Error>::from(format!("Server failed to start: {e}")));
+		loop {
+			if let Some(status) = child.try_wait()? {
+				if !status.success() {
+					return Err(format!("Redlibe stopped with status {status}").into());
+				}
+				return Ok(());
+			}
+			if stop_file.exists() {
+				return Ok(());
+			}
+			thread::sleep(Duration::from_millis(750));
 		}
-	}
-
-	let status = child.wait()?;
-	if !status.success() {
-		return Err(Box::<dyn std::error::Error>::from(format!("redlib exited with status {status}")));
-	}
-	Ok(())
+	})();
+	let _ = child.kill();
+	let _ = child.wait();
+	let _ = fs::remove_file(&port_file);
+	let _ = fs::remove_file(&stop_file);
+	drop(lock);
+	outcome
 }
 
 fn spawn_server(cfg_dir: &Path, session_secret: &str, port: u16) -> Result<Child, Box<dyn std::error::Error>> {
@@ -81,10 +131,13 @@ fn server_exe_name() -> &'static str {
 	}
 }
 
-fn wait_for_server(port: u16, timeout: Duration) -> Result<(), String> {
+fn wait_for_server(port: u16, timeout: Duration, child: &mut Child) -> Result<(), String> {
 	let addr: SocketAddr = format!("127.0.0.1:{port}").parse().map_err(|e| format!("Invalid local socket address: {e}"))?;
 	let deadline = Instant::now() + timeout;
 	while Instant::now() < deadline {
+		if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
+			return Err(format!("Redlibe stopped before opening ({status})"));
+		}
 		if TcpStream::connect_timeout(&addr, Duration::from_millis(250)).is_ok() {
 			return Ok(());
 		}
