@@ -42,8 +42,11 @@ jobs:
           - os: macos-x64
             artifact_suffix: macos-x86_64
             exe_suffix: ""
+          - os: macos-arm64
+            artifact_suffix: macos-aarch64
+            exe_suffix: ""
     runs-on: >-
-      ${{ matrix.os == 'linux-x64' && 'ubuntu-24.04' || matrix.os == 'windows-x64' && 'windows-2025' || matrix.os == 'macos-x64' && 'macos-15-intel' }}
+      ${{ matrix.os == 'linux-x64' && 'ubuntu-24.04' || matrix.os == 'windows-x64' && 'windows-2025' || matrix.os == 'macos-x64' && 'macos-15-intel' || matrix.os == 'macos-arm64' && 'macos-15' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

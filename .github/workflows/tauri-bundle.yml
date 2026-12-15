@@ -40,8 +40,11 @@ jobs:
           - os: macos-x64
             target: x86_64-apple-darwin
             sidecar_ext: ""
+          - os: macos-arm64
+            target: aarch64-apple-darwin
+            sidecar_ext: ""
     runs-on: >-
-      ${{ matrix.os == 'linux-x64' && 'ubuntu-24.04' || matrix.os == 'windows-x64' && 'windows-2025' || matrix.os == 'macos-x64' && 'macos-15-intel' }}
+      ${{ matrix.os == 'linux-x64' && 'ubuntu-24.04' || matrix.os == 'windows-x64' && 'windows-2025' || matrix.os == 'macos-x64' && 'macos-15-intel' || matrix.os == 'macos-arm64' && 'macos-15' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -68,7 +71,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "20"
+          node-version: "24"
 
       - name: Cache cargo
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -89,7 +92,7 @@ jobs:
             librsvg2-dev
 
       - name: Build backend sidecar
-        run: cargo build --release --bin redlib --target ${{ matrix.target }}
+        run: cargo build --locked --release --bin redlib --target ${{ matrix.target }}
 
       - name: Prepare Tauri sidecar binary (unix)
         if: runner.os != 'Windows'
@@ -107,6 +110,15 @@ jobs:
           New-Item -ItemType Directory -Force desktop/tauri/src-tauri/binaries | Out-Null
           Copy-Item "target/${{ matrix.target }}/release/redlib.exe" "desktop/tauri/src-tauri/binaries/redlib-${{ matrix.target }}.exe"
 
+      - name: Prepare package version and Redlibe icons
+        working-directory: desktop/tauri
+        shell: bash
+        run: |
+          set -euo pipefail
+          node prepare.cjs
+          npm install --ignore-scripts --no-audit --no-fund
+          npm run tauri -- icon ../../static/logo.png
+
       - name: Build Tauri bundle
         uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
         env:
@@ -123,6 +135,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: desktop/tauri
+          args: --target ${{ matrix.target }}
           tagName: ${{ inputs.release_tag }}
           releaseName: "Redlibe Desktop ${{ inputs.release_tag }}"
           releaseDraft: true
