@@ -128,6 +128,13 @@
     {% endif %}
 
     <div class="post_local_tools"><button type="button" class="local_readlater_btn">Save</button><button type="button" class="local_tag_btn">Tag</button></div>
+    <details class="discussion_tools"><summary>Show less</summary>
+      <form method="post" action="/r/{{ item.post.community }}/filter">
+        <input type="hidden" name="return_to" value="{{ url }}">
+        <button>Mute r/{{ item.post.community }} in this browser</button>
+      </form>
+      <p>You can undo this in You under Filters. Your follows are unchanged.</p>
+    </details>
     {% if csrf != "" %}
     <div class="feed_actions">
       {% if item.is_read %}

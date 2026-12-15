@@ -124,3 +124,46 @@ pub async fn save(req: Request<Body>) -> Result<Response<Body>, String> {
 	}
 	Ok(res)
 }
+
+/// A local mute never reaches these endpoints. Reporting and blocking require
+/// explicit opt-in at sign-in plus a second confirmation on the discussion.
+pub async fn safety_action(req: Request<Body>) -> Result<Response<Body>, String> {
+	let auth = AuthContext::from_request(&req);
+	let session = auth.session_data().filter(|s| s.safety_controls).ok_or("403 Missing account permissions")?;
+	let report = req.uri().path().trim_end_matches('/') == "/report";
+	let bytes = hyper::body::to_bytes(req.into_body()).await.map_err(|e| e.to_string())?;
+	if bytes.len() > MAX_BODY_SIZE {
+		return Err("Request body too large".into());
+	}
+	let form: HashMap<String, String> = url::form_urlencoded::parse(&bytes).into_owned().collect();
+	let value = |key: &str| form.get(key).map(|s| s.trim()).unwrap_or_default();
+	validate_csrf_token(&auth, value("csrf_token"))?;
+	let (endpoint, encoded) = {
+		let mut body = url::form_urlencoded::Serializer::new(String::new());
+		body.append_pair("api_type", "json");
+		let endpoint = if report {
+			let id = value("thing_id");
+			let suffix = id.strip_prefix("t1_").or_else(|| id.strip_prefix("t3_")).ok_or("Unknown content")?;
+			let reason = value("reason");
+			if suffix.is_empty() || !suffix.bytes().all(|c| c.is_ascii_alphanumeric()) || !(1..=100).contains(&reason.chars().count()) {
+				return Err("Reddit: Select a post or comment and enter a reason of 1–100 characters.".into());
+			}
+			body.append_pair("thing_id", id).append_pair("reason", reason);
+			"/api/report"
+		} else {
+			let name = value("name");
+			if name.eq_ignore_ascii_case(&session.username) || !(1..=32).contains(&name.len()) || !name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-') {
+				return Err("Reddit: Choose another account to block.".into());
+			}
+			body.append_pair("name", name);
+			"/api/block_user"
+		};
+		(endpoint, body.finish())
+	};
+	let (_, updated) = authed_post(endpoint.into(), encoded, &auth).await?;
+	let mut response = redirect(safe_return_to(value("return_to")));
+	if let Some(session) = updated {
+		update_session_cookie(&mut response, &session);
+	}
+	Ok(response)
+}

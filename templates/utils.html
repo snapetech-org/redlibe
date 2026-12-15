@@ -112,6 +112,42 @@
 {% endif %}
 {%- endmacro %}
 
+{% macro discussion_tools(prefix, id, author, permalink, suffix) -%}
+<details class="discussion_tools">
+	<summary>Share &amp; more</summary>
+	<div class="discussion_choices">
+		<button type="button" class="share-discussion" data-path="{{ permalink }}{{ suffix }}" hidden>Share link</button>
+		<a href="https://www.reddit.com{{ permalink }}{{ suffix }}" rel="noopener noreferrer" target="_blank">Open on Reddit ↗</a>
+		{% if author != "[deleted]" && author != prefs.username && !author.is_empty() %}
+		<form method="post" action="/r/u_{{ author }}/filter">
+			<input type="hidden" name="return_to" value="{{ permalink }}{{ suffix }}">
+			<button>Mute u/{{ author }} in this browser</button>
+		</form>
+		{% if prefs.safety_controls %}
+		<form method="post" action="/block" data-confirm="Block u/{{ author }} on your Reddit account?">
+			<input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">
+			<input type="hidden" name="name" value="{{ author }}">
+			<input type="hidden" name="return_to" value="{{ permalink }}{{ suffix }}">
+			<button>Block u/{{ author }} on Reddit</button>
+		</form>
+		<details><summary>Report to Reddit</summary>
+			<form method="post" action="/report" data-confirm="Send this report to Reddit?">
+				<input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">
+				<input type="hidden" name="thing_id" value="{{ prefix }}{{ id }}">
+				<input type="hidden" name="return_to" value="{{ permalink }}{{ suffix }}">
+				<label>Reason <input name="reason" maxlength="100" required></label>
+				<button>Send report</button>
+			</form>
+		</details>
+		{% else %}
+		<a href="https://www.reddit.com/report" target="_blank" rel="noopener noreferrer">Report on Reddit ↗</a>
+		{% if crate::auth::oauth_available() %}<a href="/login">Connect Reddit for reports and blocking</a>{% endif %}
+		{% endif %}
+		{% endif %}
+	</div>
+</details>
+{%- endmacro %}
+
 {% macro vote_buttons(prefix, id, user_vote, saved, permalink, csrf_token) -%}
 {% if prefs.logged_in %}
 <div class="vote_buttons">
@@ -306,6 +342,7 @@
 			<button type="button" class="local_readlater_btn">Save</button>
 			<button type="button" class="local_tag_btn">Tag</button>
 		</div>
+		{% call discussion_tools("t3_", post.id, post.author.name, post.permalink, "") %}
 		<p>{{ post.upvote_ratio }}%<span id="upvoted"> Upvoted</span></p>
 	</div>
 </div>
@@ -439,6 +476,7 @@
 		<div class="post_local_tools" aria-label="Local tools">
 			<button type="button" class="local_readlater_btn">Save</button>
 			<button type="button" class="local_tag_btn">Tag</button>
+			<button type="button" class="share-discussion" data-path="{{ post.permalink }}" hidden>Share</button>
 		</div>
 	</div>
 </div>

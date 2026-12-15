@@ -793,6 +793,7 @@ pub async fn authed_json(path: String, quarantine: bool, auth: &AuthContext) -> 
 					username: s.username.clone(),
 					expires_at,
 					csrf_token: s.csrf_token.clone(),
+					safety_controls: s.safety_controls,
 				};
 				let (retry_json, _) = authed_json_with_bearer(path, quarantine, &new_session.access_token).await?;
 				if retry_json["error"].is_i64() {
@@ -904,6 +905,7 @@ pub async fn authed_post(path: String, body_str: String, auth: &AuthContext) -> 
 					username: s.username.clone(),
 					expires_at,
 					csrf_token: s.csrf_token.clone(),
+					safety_controls: s.safety_controls,
 				};
 				let (retry_value, _) = authed_post_with_bearer(path, body_str, &new_session.access_token).await?;
 				if retry_value.get("error").and_then(|e| e.as_i64()).is_some() {

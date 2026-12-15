@@ -123,7 +123,7 @@
 		const confirmation = form.dataset.confirm || (form.querySelector('input[name="action"][value="delete"]') && "Permanently delete this content?");
 		if (confirmation && !confirm(confirmation)) { event.preventDefault(); return; }
 		const path = form.getAttribute("action");
-		if (!drafts.has(form) && !["/vote", "/save", "/edit", "/comment"].includes(path)) return;
+		if (!drafts.has(form) && !["/vote", "/save", "/edit", "/comment", "/block", "/report"].includes(path)) return;
 		event.preventDefault();
 		if (form.getAttribute("aria-busy") === "true") return;
 		const data = new URLSearchParams(new FormData(form));
@@ -139,7 +139,10 @@
 				return;
 			}
 			if (drafts.has(form)) try { sessionStorage.removeItem(drafts.get(form)); } catch (_) {}
-			if (path === "/vote") {
+			if (path === "/block" || path === "/report") {
+				feedback(form, path === "/block" ? "Blocked on Reddit." : "Report sent to Reddit.");
+				submitter.hidden = true;
+			} else if (path === "/vote") {
 				for (const btn of form.querySelectorAll("button[name=dir]")) {
 					const dir = btn.classList.contains("upvote") ? "1" : "-1";
 					const active = data.get("dir") === dir;

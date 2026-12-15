@@ -87,7 +87,7 @@ pub async fn item(req: Request<Body>) -> Result<Response<Body>, String> {
 			let query = form.get("q").unwrap().clone().to_string();
 
 			let collapsed_ids = get_collapsed_comment_ids(&req);
-			let comments = match query.as_str() {
+			let mut comments = match query.as_str() {
 				"" => parse_comments(
 					&response[1],
 					&post.permalink,
@@ -109,6 +109,12 @@ pub async fn item(req: Request<Body>) -> Result<Response<Body>, String> {
 				),
 			};
 
+			if post.flags.locked || post.flags.archived {
+				fn close_replies(comments: &mut [Comment]) {
+					for row in comments { row.locked = true; close_replies(&mut row.replies); }
+				}
+				close_replies(&mut comments);
+			}
 			let path_for_param = format!("?{}", req.uri().query().unwrap_or_default());
 			let reader_mode = param(&path_for_param, "reader").map(|s| s == "1" || s == "on").unwrap_or(false);
 
@@ -283,7 +289,7 @@ fn build_comment(
 	let awards: Awards = Awards::parse(&data["all_awardings"]);
 
 	let parent_kind_and_id = val(comment, "parent_id");
-	let parent_info = parent_kind_and_id.split('_').collect::<Vec<&str>>();
+	let (parent_kind, parent_id) = parent_kind_and_id.split_once('_').unwrap_or_default();
 
 	let highlighted = id == highlighted_comment;
 
@@ -315,8 +321,9 @@ fn build_comment(
 	Comment {
 		id,
 		kind,
-		parent_id: parent_info[1].to_string(),
-		parent_kind: parent_info[0].to_string(),
+		parent_id: parent_id.to_owned(),
+		locked: data["locked"].as_bool().unwrap_or(false) || data["archived"].as_bool().unwrap_or(false),
+		parent_kind: parent_kind.to_owned(),
 		post_link: post_link.to_string(),
 		post_author: post_author.to_string(),
 		markdown: val(comment, "body"),

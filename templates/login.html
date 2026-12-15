@@ -8,6 +8,8 @@
 	<p>Connect Reddit to vote, reply, post and see your Reddit communities. You’ll review permissions on Reddit.</p>
 	<form method="post" action="/login/reddit">
 		<input name="return_to" type="hidden" value="{{ return_to }}">
+		<label class="safety-opt"><input type="checkbox" name="safety"> Also allow reporting and blocking on Reddit</label>
+		<p class="helper">Optional. Reddit asks for account access to block users. You can mute people in this browser without it.</p>
 		<button class="submit" type="submit">Continue with Reddit</button>
 	</form>
 	<p>Redlibe holds your session in an encrypted cookie. Your device bookmarks stay separate from Reddit.</p>

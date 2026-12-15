@@ -112,6 +112,8 @@ pub struct SessionData {
 	pub expires_at: i64,
 	/// Per-session CSRF token embedded in HTML forms to prevent CSRF attacks.
 	pub csrf_token: String,
+	#[serde(default)]
+	pub safety_controls: bool,
 }
 
 /// Serializable session vault — holds multiple user sessions for account switching.
@@ -511,6 +513,8 @@ pub async fn login_reddit(mut req: Request<Body>) -> Result<Response<Body>, Stri
 	if body.len() > MAX_BODY_SIZE {
 		return Err("Request too large".to_owned());
 	}
+	let safety = url::form_urlencoded::parse(&body).any(|(k,v)| k == "safety" && v == "on");
+	let scopes = if safety { format!("{OAUTH_SCOPES} report account") } else { OAUTH_SCOPES.to_owned() };
 	let back = url::form_urlencoded::parse(&body)
 		.find(|(k, _)| k == "return_to")
 		.map(|(_, v)| v.into_owned())
@@ -524,7 +528,7 @@ pub async fn login_reddit(mut req: Request<Body>) -> Result<Response<Body>, Stri
 		client_id = percent_encoding::utf8_percent_encode(&client_id, percent_encoding::NON_ALPHANUMERIC),
 		state = &state,
 		redirect_uri = percent_encoding::utf8_percent_encode(&redirect_uri, percent_encoding::NON_ALPHANUMERIC),
-		scopes = percent_encoding::utf8_percent_encode(OAUTH_SCOPES, percent_encoding::NON_ALPHANUMERIC),
+		scopes = percent_encoding::utf8_percent_encode(&scopes, percent_encoding::NON_ALPHANUMERIC),
 	);
 
 	let mut response = redirect(&authorize_url);
@@ -586,6 +590,7 @@ pub async fn oauth_callback(req: Request<Body>) -> Result<Response<Body>, String
 		username,
 		expires_at,
 		csrf_token: Uuid::new_v4().to_string(),
+		safety_controls: ["account","report"].iter().all(|required| tokens.scope.split_ascii_whitespace().any(|s| s == *required)),
 	};
 
 	let mut vault = request_vault(&req);
@@ -769,6 +774,7 @@ mod account_tests {
 			refresh_token: "test".into(),
 			expires_at: 0,
 			csrf_token: format!("test-{name}"),
+			safety_controls: false,
 		}
 	}
 

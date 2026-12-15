@@ -172,6 +172,8 @@ impl PollOption {
 /// Post flags with NSFW and stickied
 #[derive(Serialize)]
 pub struct Flags {
+	pub locked: bool,
+	pub archived: bool,
 	pub spoiler: bool,
 	pub nsfw: bool,
 	pub stickied: bool,
@@ -450,6 +452,8 @@ impl Post {
 					},
 				},
 				flags: Flags {
+					locked: data["locked"].as_bool().unwrap_or(false),
+					archived: data["archived"].as_bool().unwrap_or(false),
 					spoiler: data["spoiler"].as_bool().unwrap_or_default(),
 					nsfw: data["over_18"].as_bool().unwrap_or_default(),
 					stickied: data["stickied"].as_bool().unwrap_or_default() || data["pinned"].as_bool().unwrap_or_default(),
@@ -515,6 +519,7 @@ pub struct Comment {
 	pub awards: Awards,
 	pub collapsed: bool,
 	pub is_filtered: bool,
+	pub locked: bool,
 	pub more_count: i64,
 	pub prefs: Preferences,
 }
@@ -676,6 +681,8 @@ pub struct Preferences {
 	#[serde(skip_serializing, skip_deserializing)]
 	pub logged_in: bool,
 	#[serde(skip)]
+	pub safety_controls: bool,
+	#[serde(skip)]
 	pub accounts: Vec<String>,
 	/// Authenticated Reddit username, or empty string if anonymous.
 	/// Computed at request time; never serialized.
@@ -817,6 +824,7 @@ impl Preferences {
 		Self {
 			available_themes: themes,
 			logged_in,
+			safety_controls: auth.session_data().is_some_and(|s| s.safety_controls),
 			accounts: AuthContext::all_usernames(req),
 			username,
 			csrf_token,
@@ -1250,6 +1258,8 @@ pub async fn parse_post(post: &Value) -> Post {
 			},
 		},
 		flags: Flags {
+			locked: post["data"]["locked"].as_bool().unwrap_or(false),
+			archived: post["data"]["archived"].as_bool().unwrap_or(false),
 			spoiler: post["data"]["spoiler"].as_bool().unwrap_or_default(),
 			nsfw: post["data"]["over_18"].as_bool().unwrap_or_default(),
 			stickied: post["data"]["stickied"].as_bool().unwrap_or_default() || post["data"]["pinned"].as_bool().unwrap_or(false),

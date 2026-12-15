@@ -12,6 +12,10 @@ def install(root):
     comments=[dict(kind='t1',data=dict(id='seed'+str(i+1),name='t1_seed'+str(i+1),parent_id='t3_plant1',score=7+i,author='SampleReader' if i==1 else 'Springtime',created_utc=int(time.time())-520-i*100,body='Mine prefers **morning light**',body_html='<div class="md"><p>Mine prefers <strong>morning light</strong>.</p></div>')) for i in range(3)]
     listing=lambda items:dict(kind='Listing',data=dict(children=items,after=None))
     fixtures={'thread':[listing(posts[:1]),listing(comments)],'listing':listing(posts),'about':{'data':{'display_name':'gardening','subscribers':14000,'title':'Gardening','public_description':'Growing plants in every season.','wiki_enabled':True}},'subs':listing([{'kind':'t5','data':{'display_name':'gardening'}}])}
+    import copy
+    locked = copy.deepcopy(fixtures["thread"])
+    locked[0]["data"]["children"][0]["data"]["locked"] = True
+    fixtures["locked"] = locked
     for tag,d in fixtures.items(): (root/(tag+'.json')).write_text(json.dumps(d))
     def addafter(filename, prefix, addition):
         path=root/filename
@@ -20,7 +24,7 @@ def install(root):
         path.write_text(data[:start]+addition+'\n'+data[start:])
     addafter('client.rs', 'pub async fn json(path:', '''  {
         if path.contains("outage/") {return Err("Reddit rate limit exceeded".into());}
-        let sample=if path.contains("/comments/"){include_str!("thread.json")} else if path.contains("about.json") {include_str!("about.json")} else if path.contains("subreddits/"){include_str!("subs.json")} else {include_str!("listing.json")};
+        let sample=if path.contains("/comments/locked") {include_str!("locked.json")} else if path.contains("/comments/"){include_str!("thread.json")} else if path.contains("about.json") {include_str!("about.json")} else if path.contains("subreddits/"){include_str!("subs.json")} else {include_str!("listing.json")};
         return Ok(serde_json::from_str(sample).unwrap());
       }''')
     addafter('client.rs', 'pub async fn authed_json(path:', '''  {
@@ -29,5 +33,5 @@ def install(root):
       }''')
     addafter('client.rs', 'pub async fn authed_post(path:', '''  {eprintln!("SAMPLE rejected {}",path);return Err("The sample account is unavailable".to_string());}''')
     addafter('auth.rs','pub fn from_request(req:', '''  if std::env::var("SAMPLE_READER").is_ok() {
-        return AuthContext::UserSession(SessionData{username: "SampleReader".into(), access_token:"".into(),refresh_token:"".into(),csrf_token:"local-test".into(),expires_at:0});
+        return AuthContext::UserSession(SessionData{username: "SampleReader".into(), access_token:"".into(),refresh_token:"".into(),csrf_token:"local-test".into(),safety_controls:true,expires_at:0});
       }''')

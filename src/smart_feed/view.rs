@@ -278,7 +278,10 @@ pub async fn view(req: Request<Body>) -> Result<Response<Body>, String> {
 	let mut scored: Vec<(FeedItem, f64)> = Vec::new();
 	let mut new_count: usize = 0;
 
+	let hidden = crate::utils::get_filters(&req);
 	for p in posts {
+		if hidden.contains(&p.community) || hidden.contains(&format!("u_{}", p.author.name)) { continue; }
+		if p.nsfw && prefs.show_nsfw != "on" { continue; }
 		// Skip archived posts unless explicitly viewing archived filter
 		if archived_set.contains(&p.id) && filter != "archived" {
 			continue;

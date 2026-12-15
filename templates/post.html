@@ -71,7 +71,7 @@
 			<select name="sort" title="Sort comments by" id="commentSortSelect"> 
 				{% call utils::options(sort, ["confidence", "top", "new", "controversial", "old"], "confidence") %}
       </select>
-        <button id="sort_submit" class="submit">
+        <button id="sort_submit" aria-label="Apply comment sorting" class="submit">
           <svg width="15" viewBox="0 0 110 100" fill="none" stroke-width="10" stroke-linecap="round">
               <path d="M20 50 H100" />
               <path d="M75 15 L100 50 L75 85" />
@@ -80,8 +80,8 @@
       </button>
       </form>
       <!-- SEARCH FORM -->
-      <form id="sort">
-        <input id="search" class="commentQuery" type="search" name="q" value="{{ comment_query }}" placeholder="Search comments">
+      <form id="comment-search">
+        <input aria-label="Search comments" id="search" class="commentQuery" type="search" name="q" value="{{ comment_query }}" placeholder="Search comments">
         <input type="hidden" name="type" value="comment">
       </form>
       </div>
@@ -92,7 +92,9 @@
       {% endif %}
       </div>
 
-		{% if prefs.logged_in %}
+		{% if post.flags.archived %}<p class="thread_status">This discussion is archived. New replies are closed.</p>
+		{% else if post.flags.locked %}<p class="thread_status">Moderators locked this discussion. New replies are closed.</p>
+		{% else if prefs.logged_in %}
 		<!-- Reply to post (top-level comment) -->
 		<div class="reply_to_post_wrapper">
 			<details class="reply_box"><summary class="reply_btn" id="reply_to_post_btn">Add a comment</summary>

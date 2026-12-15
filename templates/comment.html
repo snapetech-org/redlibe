@@ -64,6 +64,7 @@
 			</details>
 			{% endif %}
 		</div>
+		{% if !locked %}
 		<details class="reply_box"><summary class="reply_btn" data-parent-fullname="t1_{{ id }}">Reply</summary>
 		<div class="reply_form_wrapper" id="reply-{{ id }}">
 			<form class="reply_form" method="POST" action="/comment">
@@ -81,6 +82,8 @@
 			</form>
 		</div></details>
 		{% endif %}
+		{% endif %}
+		{% call utils::discussion_tools("t1_", id, author.name, post_link, id) %}
 		<blockquote class="replies">{% for c in replies -%}{{ c.render().unwrap()|safe }}{%- endfor %}
 		</blockquote>
 	</details>

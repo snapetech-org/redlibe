@@ -343,6 +343,7 @@ async fn main() {
 	app.at("/actions.js").get(|_| resource(include_str!("../static/actions.js"), "text/javascript", false).boxed());
 	app.at("/offline.html").get(|_| resource(include_str!("../static/offline.html"), "text/html; charset=utf-8", false).boxed());
 	app.at("/device.js").get(|_| resource(include_str!("../static/device.js"), "text/javascript", false).boxed());
+	app.at("/media.js").get(|_| resource(include_str!("../static/media.js"), "text/javascript", false).boxed());
 	app.at("/library.js").get(|_| resource(include_str!("../static/library.js"), "text/javascript", false).boxed());
 	app.at("/power.js").get(|_| resource(include_str!("../static/power.js"), "text/javascript", false).boxed());
 	app.at("/upstream-metrics.json").get(|_| {
@@ -419,6 +420,8 @@ async fn main() {
 	app.at("/auth/remove").post(|r| auth::account_action(r).boxed());
 
 	// Voting, save/unsave, comment reply
+	app.at("/report").post(|r| vote::safety_action(r).boxed());
+	app.at("/block").post(|r| vote::safety_action(r).boxed());
 	app.at("/vote").post(|r| vote::submit(r).boxed());
 	app.at("/save").post(|r| vote::save(r).boxed());
 	app.at("/comment").post(|r| comment::submit(r).boxed());

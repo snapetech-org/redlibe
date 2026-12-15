@@ -558,7 +558,12 @@ pub async fn subscriptions_filters(mut req: Request<Body>) -> Result<Response<Bo
 
 	// Redirect back to subreddit
 	// check for redirect parameter if unsubscribing/unfiltering from outside sidebar
-	let path = if let Some(redirect_path) = param(&format!("?{query}"), "redirect") {
+	let local_return = if action[0] == "filter" {
+		let bytes = hyper::body::to_bytes(req.body_mut()).await.map_err(|e| e.to_string())?;
+		if bytes.len() > 16384 { return Err("Request too large".into()); }
+		url::form_urlencoded::parse(&bytes).find(|(k,_)| k == "return_to").map(|(_,v)| v.into_owned())
+	} else { None };
+	let path = if let Some(path) = local_return { path } else if let Some(redirect_path) = param(&format!("?{query}"), "redirect") {
 		format!("/{redirect_path}")
 	} else {
 		format!("/r/{sub}")
