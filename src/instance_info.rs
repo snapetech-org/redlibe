@@ -89,13 +89,16 @@ pub struct InstanceInfo {
 	deploy_date: String,
 	compile_mode: String,
 	deploy_unix_ts: i64,
+	// HTML and text render an explicit list of public settings. No machine-readable
+	// response may ever include a copy of the operator configuration.
+	#[serde(skip)]
 	config: Config,
 }
 
 impl InstanceInfo {
 	pub fn new() -> Self {
 		Self {
-			package_name: env!("CARGO_PKG_NAME").to_string(),
+			package_name: "Redlibe".into(),
 			crate_version: env!("CARGO_PKG_VERSION").to_string(),
 			git_commit: env!("GIT_HASH").to_string(),
 			deploy_date: OffsetDateTime::now_local().unwrap_or_else(|_| OffsetDateTime::now_utc()).to_string(),
@@ -232,4 +235,33 @@ struct MessageTemplate {
 	body: String,
 	prefs: Preferences,
 	url: String,
+}
+
+#[cfg(test)]
+mod privacy_tests {
+	use super::*;
+
+	#[test]
+	fn public_instance_formats_exclude_operator_configuration() {
+		let value = || Some("sample-private-value".to_owned());
+		let config = Config {
+			oauth_client_secret: value(),
+			session_secret: value(),
+			db_path: value(),
+			..Config::default()
+		};
+		let instance = InstanceInfo { config, ..InstanceInfo::default() };
+		let json = serde_json::to_value(&instance).unwrap();
+		assert!(json.get("config").is_none());
+		assert!(json.get("git_commit").is_some());
+		for format in [
+			json.to_string(),
+			serde_yaml::to_string(&instance).unwrap(),
+			instance.to_string(&StringType::Html),
+			instance.to_string(&StringType::Raw),
+			serde_json::to_string(&instance.config).unwrap(),
+		] {
+			assert!(!format.contains("sample-private-value"));
+		}
+	}
 }

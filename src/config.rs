@@ -151,7 +151,7 @@ pub struct Config {
 	pub(crate) oauth_client_id: Option<String>,
 
 	/// Reddit OAuth app client secret.
-	#[serde(rename = "REDLIB_OAUTH_CLIENT_SECRET")]
+	#[serde(rename = "REDLIB_OAUTH_CLIENT_SECRET", skip_serializing)]
 	pub(crate) oauth_client_secret: Option<String>,
 
 	/// OAuth redirect URI registered with the Reddit app.
@@ -159,19 +159,19 @@ pub struct Config {
 	pub(crate) oauth_redirect_uri: Option<String>,
 
 	/// 32+ byte secret used to encrypt session cookies (AES-256-GCM key material).
-	#[serde(rename = "REDLIB_SESSION_SECRET")]
+	#[serde(rename = "REDLIB_SESSION_SECRET", skip_serializing)]
 	pub(crate) session_secret: Option<String>,
 
 	/// Raw Reddit bearer token. When set, all API calls use this token directly,
 	/// bypassing the anonymous spoofed-token flow entirely.
-	#[serde(rename = "REDLIB_RAW_TOKEN")]
+	#[serde(rename = "REDLIB_RAW_TOKEN", skip_serializing)]
 	pub(crate) raw_token: Option<String>,
 
 	/// Browser-exported Reddit token. Accepts the raw `token_v2` cookie value
 	/// from a Firefox/LibreWolf session — the JWT payload is decoded to extract
 	/// the bearer token. Falls back to treating the value as a raw bearer token
 	/// if JWT decoding fails. Lower priority than `REDLIB_RAW_TOKEN`.
-	#[serde(rename = "REDLIB_BROWSER_TOKEN")]
+	#[serde(rename = "REDLIB_BROWSER_TOKEN", skip_serializing)]
 	pub(crate) browser_token: Option<String>,
 
 	/// Set to `on` to add the `Secure` attribute to all session and CSRF cookies.
@@ -186,33 +186,33 @@ pub struct Config {
 	pub(crate) enable_local_state: Option<String>,
 
 	/// Path to the SQLite database file for local state. Default: `redlib.sqlite`.
-	#[serde(rename = "REDLIB_DB_PATH")]
+	#[serde(rename = "REDLIB_DB_PATH", skip_serializing)]
 	pub(crate) db_path: Option<String>,
 
 	// --- SSH browser-token import (redlib-extended) ---
 	/// SSH hostname (or alias) of the machine running the browser whose session
 	/// to import. Pre-fills the login page form. Default: `kspld0`.
-	#[serde(rename = "REDLIB_SSH_HOST")]
+	#[serde(rename = "REDLIB_SSH_HOST", skip_serializing)]
 	pub(crate) ssh_host: Option<String>,
 
 	/// SSH username on the remote machine. Default: `keith`.
-	#[serde(rename = "REDLIB_SSH_USER")]
+	#[serde(rename = "REDLIB_SSH_USER", skip_serializing)]
 	pub(crate) ssh_user: Option<String>,
 
 	/// Path to the SSH identity file used for the import connection.
 	/// Default: `~/.ssh/id_ed25519`.
-	#[serde(rename = "REDLIB_SSH_KEY")]
+	#[serde(rename = "REDLIB_SSH_KEY", skip_serializing)]
 	pub(crate) ssh_key: Option<String>,
 
 	/// SSH connection timeout in seconds. Default: `15`.
-	#[serde(rename = "REDLIB_SSH_TIMEOUT")]
+	#[serde(rename = "REDLIB_SSH_TIMEOUT", skip_serializing)]
 	pub(crate) ssh_timeout: Option<String>,
 
 	/// Whether to verify SSH host keys. When disabled (default), new hosts are
 	/// automatically added to known_hosts. When enabled, strict host key checking
 	/// is used — the host must already be in known_hosts or connection will fail.
 	/// Default: `false` (accept-new).
-	#[serde(rename = "REDLIB_SSH_STRICT_HOST_KEY_CHECKING")]
+	#[serde(rename = "REDLIB_SSH_STRICT_HOST_KEY_CHECKING", skip_serializing)]
 	pub(crate) ssh_strict_host_key_checking: Option<String>,
 }
 
