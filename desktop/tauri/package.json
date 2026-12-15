@@ -1,6 +1,6 @@
 {
   "name": "redlibe-tauri",
-  "version": "0.37.0",
+  "version": "0.37.1",
   "private": true,
   "description": "Redlibe desktop app with bundled local server",
   "scripts": {
