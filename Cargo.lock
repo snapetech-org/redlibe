@@ -1893,7 +1893,7 @@ dependencies = [
 
 [[package]]
 name = "redlib"
-version = "0.36.1"
+version = "0.36.2"
 dependencies = [
  "aes 0.9.4",
  "aes-gcm",
