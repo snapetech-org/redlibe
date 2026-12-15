@@ -1,27 +1,18 @@
-use std::process::{Command, ExitStatus, Output};
-
-#[cfg(not(target_os = "windows"))]
-use std::os::unix::process::ExitStatusExt;
-
-#[cfg(target_os = "windows")]
-use std::os::windows::process::ExitStatusExt;
+use std::process::Command;
 
 fn main() {
-	println!("cargo:rerun-if-changed=src/");
-	println!("cargo:rerun-if-changed=static/");
-	println!("cargo:rerun-if-changed=templates/");
-	let output = String::from_utf8(
-		Command::new("git")
-			.args(["rev-parse", "HEAD"])
-			.output()
-			.unwrap_or(Output {
-				stdout: vec![],
-				stderr: vec![],
-				status: ExitStatus::from_raw(0),
-			})
-			.stdout,
-	)
-	.unwrap_or_default();
-	let git_hash = if output == String::default() { "dev".into() } else { output };
-	println!("cargo:rustc-env=GIT_HASH={git_hash}");
+	for path in ["src/", "static/", "templates/", ".git/HEAD", ".git/refs/heads"] {
+		if std::path::Path::new(path).exists() {
+			println!("cargo:rerun-if-changed={path}");
+		}
+	}
+	println!("cargo:rerun-if-env-changed=REDLIBE_REVISION");
+	let rev = std::env::var("REDLIBE_REVISION").ok().or_else(|| {
+		let output = Command::new("git").args(["rev-parse", "HEAD"]).output().ok()?;
+		output.status.success().then(|| String::from_utf8_lossy(&output.stdout).trim().to_owned())
+	});
+	let hash = rev
+		.filter(|s| matches!(s.len(), 40 | 64) && s.bytes().all(|c| c.is_ascii_hexdigit()))
+		.unwrap_or_else(|| "dev".into());
+	println!("cargo:rustc-env=GIT_HASH={hash}");
 }

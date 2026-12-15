@@ -1,73 +1,24 @@
-# supported versions here: https://hub.docker.com/_/rust
+# Build the checked-out Redlibe revision with the repository lockfile.
 ARG RUST_BUILDER_VERSION=slim-bookworm
-ARG UBUNTU_RELEASE_VERSION=noble
+FROM rust:${RUST_BUILDER_VERSION} AS build
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential ca-certificates pkg-config && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+COPY Cargo.toml Cargo.lock build.rs ./
+COPY src ./src
+COPY static ./static
+COPY templates ./templates
+ARG REDLIBE_REVISION=dev
+RUN REDLIBE_REVISION="$REDLIBE_REVISION" cargo build --release --locked --bin redlib
 
-########################
-## builder image
-########################
-FROM rust:${RUST_BUILDER_VERSION} AS builder
-
-WORKDIR /redlib
-
-# download (most) dependencies in their own layer
-COPY Cargo.lock Cargo.toml ./
-RUN mkdir src && echo "fn main() { panic!(\"why am i running?\") }" > src/main.rs
-RUN cargo build --release --locked --bin redlib
-RUN rm ./src/main.rs && rmdir ./src
-
-# copy the source and build the redlib binary
-COPY . ./
-RUN cargo build --release --locked --bin redlib
-RUN echo "finished building redlib!"
-
-########################
-## release image
-########################
-FROM ubuntu:${UBUNTU_RELEASE_VERSION} AS release
-
-# Security: Set timezone to UTC
-ENV TZ=UTC
-ENV DEBIAN_FRONTEND=noninteractive
-
-# Install ca-certificates, openssh-client (SSH key auth), sshpass (SSH password auth for login)
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates \
-    openssh-client \
-    sshpass \
-    && rm -rf /var/lib/apt/lists/* \
-    && apt-get clean
-
-# Import redlib binary from builder
-COPY --from=builder /redlib/target/release/redlib /usr/local/bin/redlib
-
-# Add non-root user with home dir so SSH can create ~/.ssh and known_hosts for session import
-RUN useradd \
-    --create-home \
-    --home-dir /home/redlib \
-    --password "!" \
-    --comment "user for running redlib" \
-    redlib
-
-# Create directories with proper ownership for SSH and cache
-RUN mkdir -p /home/redlib/.ssh /home/redlib/.cache && \
-    chown -R redlib:redlib /home/redlib
-
-# Switch to non-root user
+FROM ubuntu:noble
+ARG REDLIBE_REVISION=dev
+LABEL org.opencontainers.image.source="https://github.com/snapetech-org/redlibe" \
+      org.opencontainers.image.title="Redlibe" org.opencontainers.image.revision="$REDLIBE_REVISION"
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates wget && rm -rf /var/lib/apt/lists/* && \
+    useradd --create-home --uid 10001 --shell /usr/sbin/nologin redlib
+COPY --from=build /src/target/release/redlib /usr/local/bin/redlib
 USER redlib
-
-# Security: Set proper ulimits
-ENV NOMMU=1
-
-# Document that we intend to expose port 8080 to whoever runs the container
+WORKDIR /home/redlib
 EXPOSE 8080
-
-# Run a healthcheck every minute to make sure redlib is functional
-HEALTHCHECK --interval=1m --timeout=3s --start-period=5s --retries=3 CMD wget --spider -q http://localhost:8080/settings || exit 1
-
-# Add container metadata
-LABEL org.opencontainers.image.authors="sigaloid"
-
-# Security: Use read-only filesystem by default (can be overridden at runtime)
-# USER redlib already set above
-
-CMD ["redlib"]
+HEALTHCHECK --interval=1m --timeout=4s --start-period=10s --retries=3 CMD wget -q -O /dev/null --tries=1 http://127.0.0.1:8080/settings || exit 1
+CMD ["redlib", "--address", "0.0.0.0", "--port", "8080"]

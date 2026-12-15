@@ -1,29 +1,24 @@
-FROM alpine:3.19
+# Build the checked-out Redlibe revision with the repository lockfile.
+ARG RUST_BUILDER_VERSION=slim-bookworm
+FROM rust:${RUST_BUILDER_VERSION} AS build
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential ca-certificates pkg-config && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+COPY Cargo.toml Cargo.lock build.rs ./
+COPY src ./src
+COPY static ./static
+COPY templates ./templates
+ARG REDLIBE_REVISION=dev
+RUN REDLIBE_REVISION="$REDLIBE_REVISION" cargo build --release --locked --bin redlib
 
-ARG TARGET
-
-# Security: Set timezone to UTC and avoid interactive prompts
-ENV TZ=UTC
-ENV ALPINE_HOME=/home/redlib
-
-RUN apk add --no-cache curl tzdata
-
-# Create non-root user for running redlib
-RUN mkdir -p "$ALPINE_HOME" && \
-    adduser -D -h "$ALPINE_HOME" redlib && \
-    chown -R redlib:redlib "$ALPINE_HOME"
-
-RUN curl -L "https://github.com/redlib-org/redlib/releases/latest/download/redlib-${TARGET}.tar.gz" | \
-    tar xz -C /usr/local/bin/
-
-# Switch to non-root user
+FROM debian:bookworm-slim
+ARG REDLIBE_REVISION=dev
+LABEL org.opencontainers.image.source="https://github.com/snapetech-org/redlibe" \
+      org.opencontainers.image.title="Redlibe" org.opencontainers.image.revision="$REDLIBE_REVISION"
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates wget && rm -rf /var/lib/apt/lists/* && \
+    useradd --create-home --uid 10001 --shell /usr/sbin/nologin redlib
+COPY --from=build /src/target/release/redlib /usr/local/bin/redlib
 USER redlib
-
-# Tell Docker to expose port 8080
+WORKDIR /home/redlib
 EXPOSE 8080
-
-# Run a healthcheck every minute to make sure redlib is functional
-HEALTHCHECK --interval=1m --timeout=3s --start-period=5s --retries=3 CMD wget --spider -q http://localhost:8080/settings || exit 1
-
-CMD ["redlib"]
-
+HEALTHCHECK --interval=1m --timeout=4s --start-period=10s --retries=3 CMD wget -q -O /dev/null --tries=1 http://127.0.0.1:8080/settings || exit 1
+CMD ["redlib", "--address", "0.0.0.0", "--port", "8080"]

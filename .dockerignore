@@ -15,3 +15,12 @@ compose.dev.yaml
 .env
 .env.*
 *.local
+
+# Runtime session data and unrelated build trees
+*.sqlite*
+*.db*
+session_secret
+redlib.toml
+desktop/
+tests/
+node_modules/
