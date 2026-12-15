@@ -1,32 +1,17 @@
-# Tauri Desktop Wrapper (Scaffold)
+# Redlibe desktop bundle
 
-This is a scaffold for replacing `src/bin/redlib-desktop.rs` with a Tauri app while keeping the backend architecture unchanged.
+The packaged window starts its bundled Redlibe server on loopback and closes the child process when the app exits. Development and packaging need the Tauri 2 platform dependencies and Node.js. From the repository root on a Unix build host, run the following.
 
-The wrapper starts the `redlib` backend on `127.0.0.1`, waits for it to accept connections, and then opens a Tauri window pointed at the local HTTP endpoint.
+```sh
+target="$(rustc -vV | awk '/^host:/ { print $2 }')"
+cargo build --locked --release --bin redlib --target "$target"
+mkdir -p desktop/tauri/src-tauri/binaries
+cp "target/$target/release/redlib" "desktop/tauri/src-tauri/binaries/redlib-$target"
+cd desktop/tauri
+node prepare.cjs
+npm install --ignore-scripts --no-audit --no-fund
+npm run tauri -- icon ../../static/logo.png
+npm run tauri -- build --target "$target"
+```
 
-## Status
-
-- Scaffold only
-- Not part of the root Cargo build
-- Not part of CI artifacts yet
-
-## Expected layout
-
-- `desktop/tauri/src-tauri` contains the Rust/Tauri app
-- backend binary `redlib` should be distributed alongside the Tauri app bundle
-- CI now packages a scaffold artifact that places backend binaries under
-  `src-tauri/binaries/<platform>/`
-- CI now also includes a native Tauri bundle workflow scaffold (`.github/workflows/tauri-bundle.yml`)
-  using Tauri sidecar naming: `src-tauri/binaries/redlib-<target-triple>[.exe]`
-
-## Next integration steps
-
-1. Install Tauri prerequisites for your platform.
-2. Build and validate the wrapper locally.
-3. Add Tauri bundling to release CI.
-4. Decide whether to retire or keep `redlib-desktop`.
-
-Note:
-
-- Code can scaffold bundling, but signing/notarization still requires CI secrets/certificates.
-- Configure those via the names documented in `docs/ci-signing-secrets.md`.
+Windows uses the same target naming convention with .exe for the sidecar. The build uses the backend version and the app’s existing logo. Generated icons, bundled binaries and build outputs are disposable. Do not package an operator OAuth secret. Signing, real-device startup, data retention and upgrade tests are separate release steps.

@@ -2,7 +2,7 @@
 
 use std::env;
 use std::fs;
-use std::io;
+use std::io::{self, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -28,8 +28,12 @@ fn main() {
 			ensure_desktop_config_file(&cfg_dir)?;
 			let port = choose_port(18080, 25)?;
 			let url = format!("http://127.0.0.1:{port}/");
-			let child = spawn_backend(&cfg_dir, &secret, port)?;
-			wait_for_server(port, Duration::from_secs(15)).map_err(io::Error::other)?;
+			let mut child = spawn_backend(&cfg_dir, &secret, port)?;
+			if let Err(err) = wait_for_server(port, Duration::from_secs(15), &mut child) {
+				let _ = child.kill();
+				let _ = child.wait();
+				return Err(io::Error::other(err).into());
+			}
 
 			{
 				let app_state: tauri::State<'_, AppState> = app.state();
@@ -37,23 +41,25 @@ fn main() {
 			}
 
 			if let Some(window) = app.get_webview_window("main") {
-				let _ = window.navigate(url.parse()?);
+				window.navigate(url.parse()?)?;
 			}
 
 			Ok(())
 		})
 		.manage(state)
+		.build(tauri::generate_context!())
+		.expect("Could not initialize Redlibe")
 		.run(move |app, event| {
-			if let RunEvent::ExitRequested { .. } = event {
+			if let RunEvent::Exit = event {
 				let state: tauri::State<'_, AppState> = app.state();
 				if let Ok(mut guard) = state.child.lock() {
 					if let Some(mut child) = guard.take() {
 						let _ = child.kill();
+						let _ = child.wait();
 					}
-				}
+				};
 			}
-		})
-		.expect("error while running tauri application");
+		});
 }
 
 fn spawn_backend(cfg_dir: &Path, session_secret: &str, port: u16) -> io::Result<Child> {
@@ -65,6 +71,7 @@ fn spawn_backend(cfg_dir: &Path, session_secret: &str, port: u16) -> io::Result<
 		.arg(port.to_string())
 		.current_dir(cfg_dir)
 		.env("REDLIB_SESSION_SECRET", session_secret)
+		.env("REDLIB_DESKTOP_MODE", "1")
 		.stdout(Stdio::null())
 		.stderr(Stdio::null())
 		.spawn()
@@ -92,9 +99,12 @@ fn server_exe_name() -> &'static str {
 	}
 }
 
-fn wait_for_server(port: u16, timeout: Duration) -> Result<(), String> {
+fn wait_for_server(port: u16, timeout: Duration, child: &mut Child) -> Result<(), String> {
 	let deadline = Instant::now() + timeout;
 	while Instant::now() < deadline {
+		if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
+			return Err(format!("Redlibe stopped during startup ({status})"));
+		}
 		if TcpStream::connect(("127.0.0.1", port)).is_ok() {
 			return Ok(());
 		}
@@ -124,7 +134,20 @@ fn ensure_session_secret(cfg_dir: &Path) -> io::Result<String> {
 	let mut bytes = [0u8; 32];
 	rand::rngs::OsRng.fill_bytes(&mut bytes);
 	let secret = hex_encode(&bytes);
-	fs::write(path, format!("{secret}\n"))?;
+	let mut options = fs::OpenOptions::new();
+	options.write(true).create(true).truncate(true);
+	#[cfg(unix)]
+	{
+		use std::os::unix::fs::OpenOptionsExt;
+		options.mode(0o600);
+	}
+	let mut file = options.open(&path)?;
+	#[cfg(unix)]
+	{
+		use std::os::unix::fs::PermissionsExt;
+		file.set_permissions(fs::Permissions::from_mode(0o600))?;
+	}
+	writeln!(file, "{secret}")?;
 	Ok(secret)
 }
 
@@ -142,8 +165,7 @@ fn desktop_config_dir() -> Option<PathBuf> {
 		return env::var_os("APPDATA").map(|p| PathBuf::from(p).join(app_dir));
 	}
 	if cfg!(target_os = "macos") {
-		return env::var_os("HOME")
-			.map(|h| PathBuf::from(h).join("Library").join("Application Support").join(app_dir));
+		return env::var_os("HOME").map(|h| PathBuf::from(h).join("Library").join("Application Support").join(app_dir));
 	}
 	if let Some(xdg) = env::var_os("XDG_CONFIG_HOME") {
 		return Some(PathBuf::from(xdg).join(app_dir));

@@ -2,7 +2,7 @@
 
 use std::env;
 use std::fs;
-use std::io;
+use std::io::{self, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -115,7 +115,20 @@ fn ensure_session_secret(cfg_dir: &Path) -> io::Result<String> {
 	let mut bytes = [0u8; 32];
 	rand::rngs::OsRng.fill_bytes(&mut bytes);
 	let secret = hex_encode(&bytes);
-	fs::write(&path, format!("{secret}\n"))?;
+	let mut options = fs::OpenOptions::new();
+	options.write(true).create(true).truncate(true);
+	#[cfg(unix)]
+	{
+		use std::os::unix::fs::OpenOptionsExt;
+		options.mode(0o600);
+	}
+	let mut file = options.open(&path)?;
+	#[cfg(unix)]
+	{
+		use std::os::unix::fs::PermissionsExt;
+		file.set_permissions(fs::Permissions::from_mode(0o600))?;
+	}
+	writeln!(file, "{secret}")?;
 	Ok(secret)
 }
 
