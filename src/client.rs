@@ -72,22 +72,12 @@ fn now_epoch_secs() -> i64 {
 	time::OffsetDateTime::now_utc().unix_timestamp()
 }
 
-fn log_upstream_event(path: &str, event: &str, status: Option<u16>, attempt: u8, detail: &str) {
-	warn!(
-		"upstream_event event={event} status={} attempt={} path={} detail={}",
-		status.map(|s| s.to_string()).unwrap_or_else(|| "-".to_string()),
-		attempt,
-		path,
-		detail.replace('\n', " ")
-	);
-}
-
 fn on_upstream_success() {
 	UPSTREAM_CONSECUTIVE_FAILURES.store(0, Ordering::SeqCst);
 	UPSTREAM_SUCCESS_COUNT.fetch_add(1, Ordering::SeqCst);
 }
 
-fn on_upstream_failure(path: &str, category: &str, status: Option<u16>, attempt: u8, detail: &str) {
+fn on_upstream_failure(category: &'static str, status: Option<u16>, attempt: u8) {
 	match category {
 		"html_403" => {
 			UPSTREAM_FAILURE_403_HTML.fetch_add(1, Ordering::SeqCst);
@@ -104,7 +94,7 @@ fn on_upstream_failure(path: &str, category: &str, status: Option<u16>, attempt:
 		_ => {}
 	}
 	let failures = UPSTREAM_CONSECUTIVE_FAILURES.fetch_add(1, Ordering::SeqCst) + 1;
-	log_upstream_event(path, category, status, attempt, detail);
+	warn!("upstream_event event={category} status={status:?} attempt={attempt}");
 	if failures >= UPSTREAM_CIRCUIT_TRIP_FAILURES {
 		UPSTREAM_CIRCUIT_OPEN_UNTIL_EPOCH_SECS.store(now_epoch_secs() + UPSTREAM_CIRCUIT_OPEN_SECS, Ordering::SeqCst);
 	}
@@ -646,7 +636,7 @@ async fn json_once(path: String, quarantine: bool, attempt: u8) -> Result<Value,
 		Ok(response) => {
 			let status = response.status();
 			if status.as_u16() == 429 {
-				on_upstream_failure(&path, "http_429", Some(429), attempt, "rate limited");
+				on_upstream_failure("http_429", Some(429), attempt);
 			}
 
 			let reset: Option<String> = if let (Some(remaining), Some(reset), Some(used)) = (
@@ -735,7 +725,7 @@ async fn json_once(path: String, quarantine: bool, attempt: u8) -> Result<Value,
 						Err(e) => {
 							error!("Got an invalid response from reddit {e}. Status code: {status}");
 							if status.is_server_error() {
-								on_upstream_failure(&path, "parse", Some(status.as_u16()), attempt, "server error + invalid json");
+								on_upstream_failure("parse", Some(status.as_u16()), attempt);
 								return Err("Reddit is having issues, check if there's an outage".to_string());
 							}
 							// Provide a clearer message when Reddit returns HTML or empty body
@@ -743,9 +733,9 @@ async fn json_once(path: String, quarantine: bool, attempt: u8) -> Result<Value,
 								format!("Reddit returned an empty response (HTTP {status}).")
 							} else if bytes.first().copied() == Some(b'<') {
 								if status.as_u16() == 403 {
-									on_upstream_failure(&path, "html_403", Some(403), attempt, "html instead of json");
+									on_upstream_failure("html_403", Some(403), attempt);
 								} else {
-									on_upstream_failure(&path, "parse", Some(status.as_u16()), attempt, "html instead of json");
+									on_upstream_failure("parse", Some(status.as_u16()), attempt);
 								}
 								format!(
 									"Reddit returned an HTML page instead of JSON (HTTP {status}). \
@@ -753,7 +743,7 @@ async fn json_once(path: String, quarantine: bool, attempt: u8) -> Result<Value,
 										See https://github.com/redlib-org/redlib/issues/446"
 								)
 							} else {
-								on_upstream_failure(&path, "parse", Some(status.as_u16()), attempt, "json parse error");
+								on_upstream_failure("parse", Some(status.as_u16()), attempt);
 								format!("{e} | {path}")
 							};
 							err("Failed to parse page JSON data", hint, path)
@@ -761,13 +751,13 @@ async fn json_once(path: String, quarantine: bool, attempt: u8) -> Result<Value,
 					}
 				}
 				Err(e) => {
-					on_upstream_failure(&path, "transport", Some(status.as_u16()), attempt, "body receive failed");
+					on_upstream_failure("transport", Some(status.as_u16()), attempt);
 					err("Failed receiving body from Reddit", e.to_string(), path)
 				}
 			}
 		}
 		Err(e) => {
-			on_upstream_failure(&path, "transport", None, attempt, &e);
+			on_upstream_failure("transport", None, attempt);
 			err("Couldn't send request to Reddit", e, path)
 		}
 	}

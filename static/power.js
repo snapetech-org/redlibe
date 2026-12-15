@@ -7,6 +7,21 @@
 	var paletteInput;
 	var paletteList;
 
+	function webUrl(value) {
+		if (!value) return null;
+		try {
+			var url = new URL(value, window.location.href);
+			return url.protocol === "https:" || url.protocol === "http:" ? url : null;
+		} catch (_) {
+			return null;
+		}
+	}
+
+	function openLocalUrl(value) {
+		var url = webUrl(value);
+		if (url && url.origin === window.location.origin) window.location.assign(url.href);
+	}
+
 	function safeJsonParse(s, fallback) {
 		try { return JSON.parse(s || ""); } catch (_) { return fallback; }
 	}
@@ -147,7 +162,7 @@
 					if (s) { s.focus(); s.select && s.select(); }
 					closePalette();
 				} else if (href) {
-					window.location.href = href;
+					openLocalUrl(href);
 				}
 			}
 		});
@@ -323,23 +338,35 @@
 				if (!direct && source) direct = source.getAttribute("src") || "";
 				var alt = video.querySelector('source[type="application/vnd.apple.mpegurl"]');
 				var hls = alt ? (alt.getAttribute("src") || "") : "";
-				wrap.innerHTML =
-					'<strong>Video playback failed here.</strong> ' +
-					'<button type="button" class="vf_retry">Retry</button>' +
-					(permalink ? ' <a href="' + permalink + '">Open post</a>' : '') +
-					(direct ? ' <a rel="nofollow" href="' + direct + '">Open MP4</a>' : '') +
-					(hls ? ' <a rel="nofollow" href="' + hls + '">Open HLS</a>' : '');
+				var message = document.createElement("strong");
+				message.textContent = "Video playback failed here.";
+				var retry = document.createElement("button");
+				retry.type = "button";
+				retry.className = "vf_retry";
+				retry.textContent = "Retry";
+				wrap.append(message, " ", retry);
+
+				[
+					[permalink, "Open post"],
+					[direct, "Open MP4", "nofollow"],
+					[hls, "Open HLS", "nofollow"]
+				].forEach(function(link) {
+					var url = webUrl(link[0]);
+					if (!url) return;
+					var anchor = document.createElement("a");
+					anchor.href = url.href;
+					anchor.textContent = link[1];
+					if (link[2]) anchor.rel = link[2];
+					wrap.append(" ", anchor);
+				});
 				var mediaContainer = video.closest(".post_media_content") || video.parentElement;
 				if (mediaContainer) mediaContainer.appendChild(wrap);
-				var retry = wrap.querySelector(".vf_retry");
-				if (retry) {
-					retry.addEventListener("click", function() {
-						try {
-							video.load();
-							video.play && video.play().catch(function() {});
-						} catch (_) {}
-					});
-				}
+				retry.addEventListener("click", function() {
+					try {
+						video.load();
+						video.play && video.play().catch(function() {});
+					} catch (_) {}
+				});
 			});
 		});
 	}
@@ -382,7 +409,9 @@
 				row.querySelector("strong").textContent = p.name || "Unnamed";
 				row.querySelector("span").textContent = new Date(p.updatedAt || p.createdAt || Date.now()).toLocaleString();
 				row.querySelector(".apply").addEventListener("click", function() {
-					window.location.href = "/settings/restore/?" + (p.encoded || "");
+					var restoreUrl = new URL("/settings/restore/", window.location.origin);
+					restoreUrl.search = p.encoded || "";
+					window.location.assign(restoreUrl.href);
 				});
 				row.querySelector(".rename").addEventListener("click", function() {
 					var next = window.prompt("Rename profile", p.name || "");
@@ -473,7 +502,7 @@
 					var row = document.createElement("span");
 					row.className = "feed_sub_row";
 					var link = document.createElement("a");
-					link.href = "/r/" + sub;
+					link.href = "/r/" + encodeURIComponent(sub);
 					link.textContent = sub;
 					var unsub = document.createElement("button");
 					unsub.className = "feed_unsub_btn";
@@ -627,7 +656,7 @@
 			var card = e.target.closest(".feed_item[data-feed-open-url]");
 			if (!card) return;
 			var url = card.getAttribute("data-feed-open-url");
-			if (url) window.location.href = url;
+			openLocalUrl(url);
 		});
 		// Also set cursor on cards
 		container.querySelectorAll(".feed_item[data-feed-open-url]").forEach(function(el) {
@@ -698,7 +727,7 @@
 				if (currentIdx < 0) return;
 				var item = items[currentIdx];
 				var openUrl = item.getAttribute("data-feed-open-url");
-				if (openUrl) { window.location.href = openUrl; }
+				openLocalUrl(openUrl);
 			} else if (e.key === "r") {
 				if (currentIdx < 0) return;
 				var item = items[currentIdx];

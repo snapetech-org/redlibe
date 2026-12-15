@@ -26,8 +26,8 @@ const MAX_BODY_SIZE: usize = 64 * 1024;
 ///
 /// Only allows relative paths starting with `/` (but not `//`, which could
 /// be interpreted as a protocol-relative URL and used for open redirect attacks).
-fn safe_return_to(raw: &str) -> &str {
-	if raw.starts_with('/') && !raw.starts_with("//") {
+pub(crate) fn safe_return_to(raw: &str) -> &str {
+	if raw.starts_with('/') && !raw.starts_with("//") && !raw.contains(['\\', '\r', '\n', '\t']) {
 		raw
 	} else {
 		"/"

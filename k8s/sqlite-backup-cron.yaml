@@ -15,23 +15,45 @@ spec:
           restartPolicy: OnFailure
           nodeSelector:
             kubernetes.io/hostname: kspld0
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1001
+            runAsGroup: 1001
+            seccompProfile:
+              type: RuntimeDefault
           containers:
             - name: sqlite-backup
-              image: alpine:3.20
+              image: python:3.13-alpine
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
               command:
-                - sh
+                - python3
                 - -c
                 - |
-                  apk add --no-cache sqlite >/dev/null 2>&1
-                  DB=/data/redlib.sqlite
-                  BACKUP=/data/backups/redlib-$(date +%Y%m%d-%H%M%S).sqlite
-                  mkdir -p /data/backups
-                  sqlite3 "$DB" ".backup '$BACKUP'"
-                  echo "Backup created: $BACKUP"
-                  # Keep only the 7 most recent backups
-                  ls -t /data/backups/redlib-*.sqlite | tail -n +8 | xargs -r rm -f
-                  echo "Backup complete. Remaining backups:"
-                  ls -lh /data/backups/
+                  import sqlite3
+                  from contextlib import closing
+                  from datetime import datetime, timezone
+                  from pathlib import Path
+
+                  directory = Path("/data/backups")
+                  directory.mkdir(exist_ok=True)
+                  stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+                  backup = directory / f"redlib-{stamp}.sqlite"
+                  temporary = backup.with_suffix(".tmp")
+                  try:
+                      with closing(sqlite3.connect("file:/data/redlib.sqlite?mode=ro", uri=True)) as source:
+                          with closing(sqlite3.connect(temporary)) as target:
+                              source.backup(target)
+                      temporary.replace(backup)
+                  finally:
+                      temporary.unlink(missing_ok=True)
+                  for old in sorted(directory.glob("redlib-*.sqlite"), reverse=True)[7:]:
+                      old.unlink()
+                  print(f"Backup created: {backup}")
               volumeMounts:
                 - name: data
                   mountPath: /data

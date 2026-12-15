@@ -3,6 +3,8 @@ name: release-build
 run-name: ${{ github.event_name == 'push' && format('action:build:pool:public:tag:{0}', github.ref_name) || format('action:{0}:pool:{1}', inputs.action, inputs.runner_pool) }}
 
 on:
+  push:
+    tags: ["v*"]
 
   workflow_dispatch:
     inputs:
@@ -16,6 +18,9 @@ on:
         type: choice
         options: [public]
         required: true
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -41,6 +46,8 @@ jobs:
       ${{ matrix.os == 'linux-x64' && 'ubuntu-24.04' || matrix.os == 'windows-x64' && 'windows-2025' || matrix.os == 'macos-x64' && 'macos-15-intel' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
@@ -51,7 +58,7 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: Build release binaries
-        run: cargo build --release --bins
+        run: cargo build --locked --release --bins
 
       - name: Package artifacts (unix)
         if: runner.os != 'Windows'

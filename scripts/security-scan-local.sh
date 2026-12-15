@@ -44,7 +44,8 @@ has_semgrep_input() {
 }
 
 semgrep_run() {
-  local args=(scan --config "${SEMGREP_CONFIG:-p/default}" --metrics=off --jobs "${SEMGREP_JOBS:-2}")
+  local args=(scan --config "${SEMGREP_CONFIG:-p/default}" --metrics=off --jobs "${SEMGREP_JOBS:-2}"
+    --exclude-rule python.django.security.django-no-csrf-token.django-no-csrf-token)
   local targets=()
   if [[ "${SEMGREP_OFFLINE:-0}" == 1 ]]; then
     args+=(--disable-version-check)
@@ -116,7 +117,8 @@ trivy_run() {
     return 0
   fi
   local scanner_list
-  scanner_list="$(IFS=,; echo "${scanners[*]}")"
+  printf -v scanner_list "%s," "${scanners[@]}"
+  scanner_list="${scanner_list%,}"
   args+=(fs --scanners "$scanner_list" --timeout "${TRIVY_TIMEOUT:-20m}" --severity HIGH,CRITICAL --ignore-unfixed --exit-code "${TRIVY_EXIT_CODE:-0}")
   for dir in .git node_modules vendor target dist build coverage .venv; do args+=(--skip-dirs "$dir"); done
   if (( ci_mode )); then args+=(--config= --ignorefile= --secret-config=); fi

@@ -331,12 +331,12 @@ fn try_get_legacy_password(browser: &str) -> Option<String> {
 		#[cfg(not(target_os = "windows"))]
 		{
 			for app in linux_secret_tool_application_candidates(browser) {
-				log::info!("Chromium local import: trying secret-tool lookup for application={}", app);
+				log::info!("Chromium local import: trying secret-tool lookup");
 				let output = Command::new("secret-tool").args(["lookup", "application", app]).output().ok()?;
 				if output.status.success() {
 					let pwd = String::from_utf8_lossy(&output.stdout).trim().to_string();
 					if !pwd.is_empty() {
-						log::info!("Chromium local import: secret-tool lookup succeeded for application={}", app);
+						log::info!("Chromium local import: secret-tool lookup succeeded");
 						return Some(pwd);
 					}
 				}

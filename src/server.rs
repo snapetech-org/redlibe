@@ -29,6 +29,30 @@ use time::OffsetDateTime;
 
 use crate::{config, dbg_msg};
 
+/// Reject browser requests originating outside this deployment before handling a write.
+fn accepts_browser_write(req: &Request<Body>) -> bool {
+	let headers = req.headers();
+	match headers.get("sec-fetch-site").and_then(|value| value.to_str().ok()) {
+		Some("same-origin") => return true,
+		Some("cross-site" | "same-site") => return false,
+		_ => {}
+	}
+
+	let Some(origin) = headers.get(header::ORIGIN) else {
+		// CLI clients can omit both browser headers.
+		return true;
+	};
+	let Ok(origin) = origin.to_str().unwrap_or_default().parse::<hyper::Uri>() else {
+		return false;
+	};
+	let host = req
+		.uri()
+		.authority()
+		.map(|authority| authority.as_str())
+		.or_else(|| headers.get(header::HOST).and_then(|value| value.to_str().ok()));
+	matches!(origin.scheme_str(), Some("http" | "https")) && origin.authority().zip(host).is_some_and(|(authority, host)| authority.as_str().eq_ignore_ascii_case(host))
+}
+
 const BANNED_USER_AGENTS: &[&str] = &[
 	"AI2Bot",
 	"Ai2Bot-Dolma",
@@ -318,6 +342,10 @@ impl Server {
 				Ok::<_, String>(service_fn(move |req: Request<Body>| {
 					let req_headers = req.headers().clone();
 					let def_headers = default_headers.clone();
+
+					if !req.method().is_safe() && !accepts_browser_write(&req) {
+						return new_boilerplate(def_headers, req_headers, 403, Body::from("Cross-origin request forbidden")).boxed();
+					}
 
 					// Catch robots.txt-disrespecful bots who still identify themselves
 					// Typically justified as "human triggered" actions.
@@ -790,6 +818,28 @@ mod tests {
 	use futures_lite::future::block_on;
 	use lipsum::lipsum;
 	use std::{boxed::Box, io};
+
+	#[test]
+	fn browser_writes_require_same_origin() {
+		for (site, origin, accepted) in [
+			(Some("same-origin"), Some("https://public.example"), true),
+			(Some("cross-site"), Some("https://unrelated.example"), false),
+			(Some("same-site"), Some("https://sibling.example"), false),
+			(None, Some("https://app.example"), true),
+			(None, Some("https://unrelated.example"), false),
+			(None, Some("null"), false),
+			(None, None, true),
+		] {
+			let mut request = Request::builder().method(Method::POST).header("host", "app.example");
+			if let Some(site) = site {
+				request = request.header("sec-fetch-site", site);
+			}
+			if let Some(origin) = origin {
+				request = request.header("origin", origin);
+			}
+			assert_eq!(accepts_browser_write(&request.body(Body::empty()).unwrap()), accepted);
+		}
+	}
 
 	#[test]
 	fn test_determine_compressor() {

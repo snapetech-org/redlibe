@@ -45,6 +45,7 @@ jobs:
           docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e EIO_BACKEND=posix \
             -v "$GITHUB_WORKSPACE:/src" -w /src semgrep/semgrep:latest \
             semgrep scan --config p/default --metrics=off --jobs 2 \
+              --exclude-rule python.django.security.django-no-csrf-token.django-no-csrf-token \
               --json-output semgrep.json --sarif-output semgrep.sarif .
 
       - name: Report finding count

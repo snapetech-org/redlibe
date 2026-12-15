@@ -1,9 +1,6 @@
 use std::{collections::HashMap, sync::atomic::Ordering, time::Duration};
 
-use crate::{
-	client::{CLIENT, OAUTH_CLIENT, OAUTH_IS_ROLLING_OVER, OAUTH_RATELIMIT_REMAINING},
-	oauth_resources::ANDROID_APP_VERSION_LIST,
-};
+use crate::client::{CLIENT, OAUTH_CLIENT, OAUTH_IS_ROLLING_OVER, OAUTH_RATELIMIT_REMAINING};
 use base64::{engine::general_purpose, Engine as _};
 use hyper::{client, Body, Method, Request};
 use log::{error, info, trace, warn};
@@ -447,12 +444,6 @@ impl Device {
 		// Generate uuid
 		let uuid = uuid::Uuid::new_v4().to_string();
 
-		// Generate random user-agent
-		let android_app_version = choose(ANDROID_APP_VERSION_LIST).to_string();
-		let android_version = fastrand::u8(9..=14);
-
-		let android_user_agent = format!("Reddit/{android_app_version}/Android {android_version}");
-
 		// Always present as Firefox regardless of which anonymous backend is active.
 		let spoofed_ua = crate::config::get_user_agent();
 
@@ -476,7 +467,7 @@ impl Device {
 			("X-Reddit-Device-Id".into(), uuid.clone()),
 		]);
 
-		info!("[🔄] Spoofing Android client (UA→Firefox) with uuid: \"{uuid}\", native_ua: \"{android_user_agent}\", OAuth ID \"{REDDIT_ANDROID_OAUTH_CLIENT_ID}\"");
+		info!("[🔄] Spoofing Android client (UA→Firefox)");
 
 		Self {
 			oauth_id: REDDIT_ANDROID_OAUTH_CLIENT_ID.to_string(),
@@ -489,10 +480,6 @@ impl Device {
 		// See https://github.com/redlib-org/redlib/issues/8
 		Self::android()
 	}
-}
-
-fn choose<T: Copy>(list: &[T]) -> T {
-	*fastrand::choose_multiple(list.iter(), 1)[0]
 }
 
 #[tokio::test(flavor = "multi_thread")]

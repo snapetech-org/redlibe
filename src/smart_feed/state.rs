@@ -220,7 +220,7 @@ pub async fn action_open(req: Request<Body>) -> Result<Response<Body>, String> {
 	let dest = query.get("url").cloned().unwrap_or_else(|| "/".to_string());
 
 	// Only allow relative paths
-	let dest = if dest.starts_with('/') { dest } else { "/".to_string() };
+	let dest = crate::vote::safe_return_to(&dest);
 
 	// Mark read if local state enabled and user has a session
 	if local_state_enabled() && !post_id.is_empty() {
@@ -232,5 +232,5 @@ pub async fn action_open(req: Request<Body>) -> Result<Response<Body>, String> {
 		}
 	}
 
-	Ok(redirect(&dest))
+	Ok(redirect(dest))
 }

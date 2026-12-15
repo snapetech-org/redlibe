@@ -15,3 +15,11 @@ Scans report findings without failing by default so existing findings can be tri
 Run `./scripts/update-security-tools.sh` to refresh the local Semgrep package cache, pull the current Semgrep fallback image, and refresh Trivy's database.
 
 Semgrep uses the POSIX I/O backend by default for compatibility with restricted Linux runners. Set `SEMGREP_EIO_BACKEND` only if your runner needs a different backend.
+
+The templates use Askama. Semgrep's Django-specific CSRF rule does not apply to them.
+The HTTP server rejects cross-origin browser writes. Reddit account actions and
+local feed actions also verify their existing CSRF tokens where required.
+
+Before deploying the SQLite backup CronJob, ensure its non-root UID and GID
+(1001 by default) can read the database and write to the backups directory on
+the host volume. Keep existing backup files accessible for rotation.
