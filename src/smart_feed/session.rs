@@ -7,12 +7,25 @@ pub fn local_state_enabled() -> bool {
 	matches!(get_setting("REDLIB_ENABLE_LOCAL_STATE"), Some(v) if v == "on")
 }
 
+fn sid_name(req: &Request<Body>) -> String {
+	let auth = crate::auth::AuthContext::from_request(req);
+	auth.username().map(|user| format!("rl_sid_{user}")).unwrap_or_else(|| "rl_sid".into())
+}
+
+pub async fn clear_activity(req: &Request<Body>) -> Result<(), String> {
+	if let Some(cookie) = req.cookie(&sid_name(req)) {
+		if let crate::state::State::Sqlite(store) = &*crate::state::STATE {
+			store.clear_activity(cookie.value()).await?;
+		}
+	}
+	Ok(())
+}
+
 pub fn ensure_sid(req: &Request<Body>, res: &mut Response<Body>) -> Option<String> {
 	if !local_state_enabled() {
 		return None;
 	}
-	let auth = crate::auth::AuthContext::from_request(req);
-	let name = auth.username().map(|user| format!("rl_sid_{user}")).unwrap_or_else(|| "rl_sid".into());
+	let name = sid_name(req);
 	if let Some(c) = req.cookie(&name) {
 		return Some(c.value().to_string());
 	}

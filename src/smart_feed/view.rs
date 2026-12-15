@@ -279,6 +279,7 @@ pub async fn view(req: Request<Body>) -> Result<Response<Body>, String> {
 	let mut new_count: usize = 0;
 
 	let hidden = crate::utils::get_filters(&req);
+	let device_read = crate::utils::get_read_ids(&req);
 	for p in posts {
 		if hidden.contains(&p.community) || hidden.contains(&format!("u_{}", p.author.name)) { continue; }
 		if p.nsfw && prefs.show_nsfw != "on" { continue; }
@@ -309,16 +310,18 @@ pub async fn view(req: Request<Body>) -> Result<Response<Body>, String> {
 
 		let ScoreResult { score, mut why } = (preset_obj.score)(&ctx);
 
-		let is_read = read_map.get(&p.id).copied().unwrap_or(false);
+		let is_read = if super::has_storage() {
+			read_map.get(&p.id).copied().unwrap_or(false)
+		} else { device_read.contains(&format!("t3_{}", p.id)) };
 		let is_saved = saved_map.get(&p.id).copied().unwrap_or(false);
 		let is_archived = archived_set.contains(&p.id);
 
 		// Digest: mark posts new since last visit
 		let is_new_since_visit = prev_visit.map(|ts| p.created_ts as i64 > ts).unwrap_or(false);
-		if local_state_enabled() && is_new_since_visit {
+		if local_state_enabled() && prefs.history != "off" && is_new_since_visit {
 			why.insert(0, "New".into());
 			new_count += 1;
-		} else if local_state_enabled() && !is_read {
+		} else if prefs.history != "off" && !is_read {
 			why.insert(0, "Unread".into());
 		}
 

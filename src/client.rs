@@ -737,7 +737,7 @@ async fn json_once(path: String, quarantine: bool, attempt: u8) -> Result<Value,
 								format!(
 									"Reddit returned an HTML page instead of JSON (HTTP {status}). \
 										The instance may be blocked, rate limited, or the anonymous OAuth flow may be failing. \
-										See https://github.com/redlib-org/redlib/issues/446"
+										See https://github.com/snapetech-org/redlibe/issues"
 								)
 							} else {
 								on_upstream_failure("parse", Some(status.as_u16()), attempt);

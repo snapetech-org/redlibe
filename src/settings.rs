@@ -380,9 +380,15 @@ pub async fn import_json(req: Request<Body>) -> Result<Response<Body>, String> {
 	Ok(redirect(&url))
 }
 
-/// Clear only local activity cookies. The settings and subscriptions survive.
+/// Clear activity in this browser and its matching Reader profile. Keep saved items.
 pub async fn clear_history(req: Request<Body>) -> Result<Response<Body>, String> {
 	let mut res = Response::builder().status(204).body(Body::empty()).unwrap_or_default();
+	if req.headers().get("x-redlibe-action").is_none_or(|v| v != "1") {
+		return Ok(Response::builder().status(403).body(Body::empty()).unwrap_or_default());
+	}
+	let auth = crate::auth::AuthContext::from_request(&req);
+	crate::auth::validate_csrf_token(&auth, req.headers().get("x-csrf-token").and_then(|v| v.to_str().ok()).unwrap_or_default())?;
+	crate::smart_feed::clear_activity(&req).await?;
 	expire_activity(&req, &mut res);
 	Ok(res)
 }

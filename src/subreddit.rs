@@ -403,14 +403,14 @@ fn chunk_read_ids(ids: &[String]) -> Vec<String> {
 }
 
 /// POST /mark-read: body ids=t3_xxx,t3_yyy — merge with existing read_ids and set cookies.
-pub async fn mark_read(req: Request<Body>) -> Result<Response<Body>, String> {
+pub async fn mark_read(mut req: Request<Body>) -> Result<Response<Body>, String> {
 	if setting(&req, "history") == "off" { return Ok(Response::builder().status(204).body(Body::empty()).unwrap_or_default()); }
 	let existing = get_read_ids(&req);
 	let mut old_numbered_count = 1;
 	while req.cookie(&format!("read_ids{old_numbered_count}")).is_some() {
 		old_numbered_count += 1;
 	}
-	let body_bytes = hyper::body::to_bytes(req.into_body()).await.map_err(|e| e.to_string())?;
+	let body_bytes = hyper::body::to_bytes(req.body_mut()).await.map_err(|e| e.to_string())?;
 	if body_bytes.len() > MAX_MARK_READ_BODY {
 		return Err("Request body too large".to_string());
 	}
@@ -419,16 +419,17 @@ pub async fn mark_read(req: Request<Body>) -> Result<Response<Body>, String> {
 	let new_ids: std::collections::HashSet<String> = ids_param
 		.split(',')
 		.map(|s| s.trim())
-		.filter(|s| !s.is_empty() && (s.starts_with("t3_") || s.len() < 20))
+		.filter(|s| s.strip_prefix("t3_").is_some_and(|id| !id.is_empty() && id.len() < 20 && id.bytes().all(|b| b.is_ascii_alphanumeric())))
 		.map(String::from)
 		.collect();
 	if new_ids.is_empty() {
 		let res = Response::builder().status(204).body(Body::empty()).unwrap_or_default();
 		return Ok(res);
 	}
-	let merged: std::collections::HashSet<String> = existing.union(&new_ids).cloned().collect();
-	let mut ids_list: Vec<String> = merged.into_iter().collect();
-	ids_list.sort();
+	// Keep a bounded, most-recent-first history so requests stay small.
+	let mut ids_list: Vec<String> = new_ids.iter().cloned().collect();
+	ids_list.extend(setting(&req, "read_ids").split(',').filter(|id| existing.contains(*id) && !new_ids.contains(*id)).map(str::to_owned));
+	ids_list.truncate(120);
 	let chunks = chunk_read_ids(&ids_list);
 	let num_chunks = chunks.len();
 	let mut response = Response::builder().status(204).body(Body::empty()).unwrap_or_default();

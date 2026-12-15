@@ -17,6 +17,7 @@ pub use channels_ui::{channels_create, channels_delete, channels_edit, channels_
 pub use cluster_view::cluster_view;
 pub use mutes_ui::{action_export_mutes, action_import_mutes, action_unmute, mutes_list};
 pub use saved_view::saved_view;
+pub use session::clear_activity;
 pub use state::{
 	action_archive, action_mark_all_read, action_mark_read, action_mark_unread, action_mute_domain, action_mute_keyword, action_mute_subreddit, action_open, action_save,
 	action_unarchive, action_unsave, api_unread_count,

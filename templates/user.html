@@ -54,7 +54,7 @@ body %}
             {% for post in posts %} {% if post.flags.nsfw && prefs.show_nsfw !=
             "on" %} {% else if !post.title.is_empty() %} {% call
             utils::post_in_list(post) %} {% else %}
-            <div class="comment user-comment">
+            <div class="comment user-comment" data-post-id="t1_{{ post.id }}" data-post-permalink="{{ post.permalink }}#{{ post.id }}" data-post-title="{{ post.link_title }}" data-post-community="{{ post.community }}">
                 <div class="comment_left">
                     <p class="comment_score" title="{{ post.score.1 }}">
                         {% if prefs.hide_score != "on" %} {{ post.score.0 }} {%

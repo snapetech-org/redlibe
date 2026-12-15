@@ -161,12 +161,12 @@ pub async fn api_vote(req: Request<Body>) -> Result<Response<Body>, String> {
 	// Try JSON first, then form-encoded
 	let (thing_id, dir) = if let Ok(json_body) = serde_json::from_slice::<Value>(&body_bytes) {
 		let thing_id = json_body["thing_id"].as_str().unwrap_or("").to_string();
-		let dir = json_body["dir"].as_i64().unwrap_or(0) as i8;
+		let dir = json_body["dir"].as_i64().and_then(|v| i8::try_from(v).ok()).unwrap_or(2);
 		(thing_id, dir)
 	} else {
 		let form: HashMap<String, String> = url::form_urlencoded::parse(&body_bytes).map(|(k, v)| (k.into_owned(), v.into_owned())).collect();
 		let thing_id = form.get("thing_id").cloned().unwrap_or_default();
-		let dir = form.get("dir").and_then(|s| s.parse::<i8>().ok()).unwrap_or(0);
+		let dir = form.get("dir").and_then(|s| s.parse::<i8>().ok()).unwrap_or(2);
 		(thing_id, dir)
 	};
 

@@ -42,15 +42,17 @@
   {% endif %}
 </div>
 
-{% if csrf != "" %}<div class="reader_filter_bar">
-  <a href="?lens={{ lens }}&preset={{ preset }}&filter=all"
+{% if csrf != "" || prefs.history != "off" %}<div class="reader_filter_bar">
+  <a href="?lens={{ lens }}&amp;preset={{ preset }}&amp;filter=all"
      class="reader_filter_btn{% if filter == "all" || filter == "" %} active{% endif %}">All ({{ total_count }})</a>
-  <a href="?lens={{ lens }}&preset={{ preset }}&filter=unread"
+  <a href="?lens={{ lens }}&amp;preset={{ preset }}&amp;filter=unread"
      class="reader_filter_btn{% if filter == "unread" %} active{% endif %}">Unread{% if unread_count > 0 %} ({{ unread_count }}){% endif %}</a>
-  <a href="?lens={{ lens }}&preset={{ preset }}&filter=saved"
-     class="reader_filter_btn{% if filter == "saved" %} active{% endif %}">Saved{% if saved_count > 0 %} ({{ saved_count }}){% endif %}</a>
-  <a href="?lens={{ lens }}&preset={{ preset }}&filter=archived"
+  {% if csrf != "" %}
+  <a href="?lens={{ lens }}&amp;preset={{ preset }}&amp;filter=saved"
+     class="reader_filter_btn{% if filter == "saved" %} active{% endif %}">On this server{% if saved_count > 0 %} ({{ saved_count }}){% endif %}</a>
+  <a href="?lens={{ lens }}&amp;preset={{ preset }}&amp;filter=archived"
      class="reader_filter_btn{% if filter == "archived" %} active{% endif %}">Archived</a>
+  {% endif %}
   {% if csrf != "" %}
   <form action="/action/mark_all_read" method="POST" style="display:inline; margin-left:auto;">
     <input type="hidden" name="return_to" value="{{ url }}">
@@ -133,7 +135,7 @@
         <input type="hidden" name="return_to" value="{{ url }}">
         <button>Mute r/{{ item.post.community }} in this browser</button>
       </form>
-      <p>You can undo this in You under Filters. Your follows are unchanged.</p>
+      <p>You can undo this in You under Muted in this browser. Your follows are unchanged.</p>
     </details>
     {% if csrf != "" %}
     <div class="feed_actions">
@@ -219,7 +221,7 @@
 {% endfor %}
 {% if after != "" %}
 <div class="feed_load_more">
-  <a href="?lens={{ lens }}&preset={{ preset }}&filter={{ filter }}&after={{ after }}" class="feed_load_more_btn">Load more</a>
+  <a href="?lens={{ lens }}&amp;preset={{ preset }}&amp;filter={{ filter }}&amp;after={{ after }}" class="feed_load_more_btn">Load more</a>
 </div>
 {% endif %}
 {% endif %}

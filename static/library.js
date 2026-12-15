@@ -28,6 +28,7 @@
 	}
 	function internal(value) {
 		try {
+			if (typeof value !== "string" || !/^(?:\/(?!\/)|https?:\/\/)/i.test(value) || /[\\\r\n]/.test(value)) return "";
 			const url = new URL(value, location.origin);
 			return url.origin === location.origin && url.pathname.startsWith("/") && !url.pathname.startsWith("//")
 				? url.pathname + url.search + url.hash : "";
@@ -40,7 +41,7 @@
 			if (!row || typeof row !== "object" || typeof row.permalink !== "string") throw new TypeError("Missing link");
 			const link = internal(row.permalink);
 			const match = link.match(/^\/(?:r\/[^/]+\/)?comments\/([a-z0-9]+)(?:\/|$)/i);
-			const id = match ? "t3_" + match[1].toLowerCase() : (/^t3_[a-z0-9]+$/i.test(row.id) ? row.id.toLowerCase() : link || "unresolved:" + i);
+			const id = /^t1_[a-z0-9]+$/i.test(row.id) ? row.id.toLowerCase() : match ? "t3_" + match[1].toLowerCase() : (/^t3_[a-z0-9]+$/i.test(row.id) ? row.id.toLowerCase() : link || "unresolved:" + i);
 			const prev = unique.get(id);
 			const tags = Array.isArray(row.tags) ? row.tags.filter(t => typeof t === "string") : [];
 			const dates = [Number(row.savedAt), Number(row.firstSavedAt), prev?.savedAt, prev?.firstSavedAt].filter(d => Number.isFinite(d) && d > 0 && d < 8640000000000000);
@@ -102,7 +103,7 @@
 		if (update([target, ...items.filter(i=>i.id!==item.id)])) notice("Tags saved on this device.");
 	}
 	const list = byId("saved-list");
-	let source = "device", remote = [], sequence = 0;
+	let source = "device", remote = [], sequence = 0, activeSource, nextLink, loading;
 	function render(items) {
 		if (!list) return;
 		const q = byId("saved-query").value.trim().toLowerCase();
@@ -124,7 +125,16 @@
 					if (update(normalize([...load(), item]))) notice("Copied to this device.");
 				}));
 			}
+			if (!href) box.append(node("p","This link needs review. Export bookmarks to recover the original address."));
 			list.append(box);
+		}
+		if (source !== "device" && activeSource) {
+			if (nextLink) list.append(button(loading ? "Loading…" : "Load more to search older saves", () => {
+				if (!loading) openSource(activeSource, nextLink);
+			}));
+			const more = node("a","Manage all " + (source === "reddit" ? "Reddit" : "server") + " saves");
+			more.href = activeSource.dataset.url;
+			list.append(more);
 		}
 	}
 	function refresh() {
@@ -135,11 +145,12 @@
 			const btn = el.querySelector(".local_readlater_btn");
 			if (!btn) continue;
 			btn.textContent = item ? "Saved" : "Save";
+			window.redlibeLabel?.(btn,btn.textContent);
 			btn.setAttribute("aria-pressed", String(!!item));
 			btn.classList.toggle("active", !!item);
 			btn.title = item ? "Remove from this device" : "Save on this device";
 			const tag = el.querySelector(".local_tag_btn");
-			if (tag) tag.textContent = item?.tags.length ? "Tags (" + item.tags.join(", ") + ")" : "Tag";
+			if (tag) { tag.textContent = item?.tags.length ? "Tags (" + item.tags.join(", ") + ")" : "Tag"; window.redlibeLabel?.(tag,tag.textContent); }
 		}
 		if (!blocked) render(source === "device" ? items : remote);
 	}
@@ -150,29 +161,39 @@
 		if (btn.classList.contains("local_tag_btn")) tag(bookmark(el));
 		else toggle(bookmark(el));
 	});
-	async function openSource(btn) {
+	async function openSource(btn, page) {
 		const current = ++sequence;
+		activeSource = btn;
 		source = btn.dataset.source;
 		document.querySelectorAll("[data-source]").forEach(b=>b.setAttribute("aria-pressed", String(b===btn)));
 		byId("saved-manage").hidden = source !== "device";
 		if (source === "device") return refresh();
-		remote = [];
-		list.replaceChildren();
+		if (!page) {
+			remote = [];
+			nextLink = null;
+			list.replaceChildren();
+		}
+		loading = true;
 		byId("saved-count").textContent = "Loading bookmarks…";
 		try {
-			const res = await fetch(btn.dataset.url, { redirect:"error", cache:"no-store" });
+			const res = await fetch(page || btn.dataset.url, {redirect:"error", cache:"no-store"});
 			if (!res.ok) throw new Error();
 			const doc = new DOMParser().parseFromString(await res.text(), "text/html");
 			if (current !== sequence) return;
 			if (doc.body.dataset.account !== account || doc.querySelector("#error")) throw new Error();
-			remote = Array.from(doc.querySelectorAll("[data-post-permalink]")).map(bookmark);
-			remote.forEach(item=>item.savedAt=0);
+			const rows = Array.from(doc.querySelectorAll("[data-post-permalink]")).map(bookmark);
+			rows.forEach(item=>item.savedAt=0);
+			remote = normalize([...remote,...rows]);
+			const next = doc.querySelector("a[accesskey=N]")?.getAttribute("href");
+			const target = next ? new URL(next,res.url) : null;
+			nextLink = target && target.origin === location.origin && target.pathname === btn.dataset.url && target.href !== res.url ? target.href : null;
+			loading = false;
 			render(remote);
-			const more = node("a","Manage all " + (source === "reddit" ? "Reddit" : "server") + " saves");
-			more.href = btn.dataset.url;
-			list.append(more);
 		} catch (_) {
-			if (current === sequence) byId("saved-count").textContent = "Couldn’t open this source. Try again when connected.";
+			if (current !== sequence) return;
+			loading = false;
+			render(remote);
+			byId("saved-count").textContent = "Couldn’t load these bookmarks. Check your connection and try again.";
 		}
 	}
 	if (list) {

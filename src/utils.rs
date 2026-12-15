@@ -924,6 +924,7 @@ pub fn get_filters(req: &Request<Body>) -> HashSet<String> {
 
 /// Gets a `HashSet` of read post fullnames (e.g. t3_abc123) from the cookie in the given `Request`.
 pub fn get_read_ids(req: &Request<Body>) -> HashSet<String> {
+	if setting(req, "history") == "off" { return HashSet::new(); }
 	setting(req, "read_ids")
 		.split(',')
 		.map(|s| s.trim())
@@ -1076,6 +1077,7 @@ pub fn saved_searches_cookie_value_after_unsave_raw(current: &str, query: &str) 
 }
 
 pub fn get_recent_searches(req: &Request<Body>) -> Vec<String> {
+	if setting(req, "history") == "off" { return Vec::new(); }
 	let raw = setting(req, "recent_searches");
 	raw
 		.split('\n')
@@ -1107,6 +1109,7 @@ pub fn recent_searches_cookie_value(req: &Request<Body>, new_query: &str) -> Str
 
 /// Gets the set of user-collapsed comment fullnames (t1_xxx) from cookie.
 pub fn get_collapsed_comment_ids(req: &Request<Body>) -> HashSet<String> {
+	if setting(req, "history") == "off" { return HashSet::new(); }
 	setting(req, "collapsed_comment_ids")
 		.split(',')
 		.map(|s| s.trim())

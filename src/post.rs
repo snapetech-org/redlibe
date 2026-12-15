@@ -149,12 +149,13 @@ pub async fn item(req: Request<Body>) -> Result<Response<Body>, String> {
 
 /// POST /comment-collapse: body id=t1_xxx&action=collapse|expand — persist collapsed comment state in cookie.
 pub async fn comment_collapse(req: Request<Body>) -> Result<Response<Body>, String> {
+	if setting(&req, "history") == "off" { return Ok(Response::builder().status(204).body(Body::empty()).unwrap_or_default()); }
 	let existing = get_collapsed_comment_ids(&req);
 	let body_bytes = hyper::body::to_bytes(req.into_body()).await.map_err(|e| e.to_string())?;
 	let form: std::collections::HashMap<String, String> = url::form_urlencoded::parse(&body_bytes).map(|(k, v)| (k.into_owned(), v.into_owned())).collect();
 	let id = form.get("id").map(|s| s.trim()).unwrap_or("");
 	let action = form.get("action").map(|s| s.as_str()).unwrap_or("");
-	if id.is_empty() || !id.starts_with("t1_") || !matches!(action, "collapse" | "expand") {
+	if id.len() > 24 || !id.starts_with("t1_") || !id[3..].bytes().all(|b| b.is_ascii_alphanumeric()) || !matches!(action, "collapse" | "expand") {
 		let res = Response::builder().status(400).body(Body::empty()).unwrap_or_default();
 		return Ok(res);
 	}
@@ -168,7 +169,7 @@ pub async fn comment_collapse(req: Request<Body>) -> Result<Response<Body>, Stri
 		"expand" => ids.retain(|x| x != id),
 		_ => {}
 	}
-	ids.sort();
+	if ids.len() > 128 { ids.drain(..ids.len()-128); }
 	let value = ids.join(",");
 	let mut response = Response::builder().status(204).body(Body::empty()).unwrap_or_default();
 	response.insert_cookie(

@@ -175,6 +175,7 @@
 			if (details.getAttribute("data-power-bound") === "1") return;
 			details.setAttribute("data-power-bound", "1");
 			details.addEventListener("toggle", function() {
+				if (document.body.dataset.history === "off") return;
 				var id = details.getAttribute("data-comment-id");
 				if (!id) return;
 				var action = details.open ? "expand" : "collapse";
@@ -405,6 +406,7 @@
 					const btn = form.querySelector("button");
 					btn.setAttribute("aria-pressed", String(on));
 					btn.textContent = label;
+					window.redlibeLabel?.(btn,label);
 				});
 				let row;
 				document.querySelectorAll(".feed_unsub_btn").forEach(btn => {

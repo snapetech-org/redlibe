@@ -52,10 +52,13 @@
 	}
 	byId("clear_activity")?.addEventListener("click",async()=>{
 		try {
+			if (!confirm("Clear recent searches and reading history for this profile, including Reader on this server? Bookmarks and mutes will stay.")) return;
 			clearActivity();
-			const response=await fetch("/settings/clear-history",{method:"POST"});
+			const response=await fetch("/settings/clear-history",{method:"POST",headers:{
+				"X-Redlibe-Action":"1", "X-CSRF-Token":document.querySelector("#logout_form input[name=csrf_token]")?.value || ""
+			}});
 			if (!response.ok) throw new Error();
-			message("Browser reading history cleared. Bookmarks are unchanged.");
+			message("Reading history cleared for this profile. Bookmarks are unchanged.");
 		} catch (_) { message("Couldn’t clear all activity. Check browser permissions."); }
 	});
 	for (const form of document.querySelectorAll('form[action="/logout"],form[action="/auth/switch"]')) {
@@ -71,7 +74,7 @@
 	// Visit times stay on-device. Only a visit to Catch up resets its boundary.
 	if (document.body.dataset.history !== "off") {
 		const container = byId("feed_items");
-		if (container?.dataset.mode === "catchup") {
+		if (container?.dataset.mode === "catchup" && !container.dataset.csrf) {
 			try {
 				const key="redlibe_last_visit"+suffix;
 				const prev=Number(localStorage.getItem(key));
