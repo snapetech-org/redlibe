@@ -356,9 +356,9 @@ dependencies = [
 
 [[package]]
 name = "build_html"
-version = "2.6.0"
+version = "2.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "01b01f54cbdd56298a506b086691594ded3b68dcbc9437adc87c616a35e7fc89"
+checksum = "8022c82c5b0493174f4cd8902f3a6a6d24bc56f3ecc048cecbc8e01f217cc916"
 
 [[package]]
 name = "bumpalo"
