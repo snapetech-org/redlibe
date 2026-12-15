@@ -1,5 +1,5 @@
 // Only public assets and a fixed signed-out document can enter this cache.
-const VERSION = "redlibe-shell-3";
+const VERSION = "redlibe-shell-4";
 const FILES = ["/offline.html", "/style.css", "/library.js", "/manifest.json", "/Inter.var.woff2", "/logo.png", "/favicon.ico"];
 self.addEventListener("install", event => event.waitUntil((async()=>{
 	const cache = await caches.open(VERSION);

@@ -15,6 +15,14 @@
 		<a href="/saved">Saved</a><a href="/feeds">Manage feeds</a>
 		{% if crate::smart_feed::has_storage() %}<a href="/channels">Custom channels</a><a href="/mutes">Muted topics</a>{% endif %}
 	</div>
+	<div class="nav_language" hidden>
+		<label for="navigation_language">Navigation language</label>
+		<select id="navigation_language" aria-describedby="nav_scope">
+			<option value="en" lang="en">English</option><option value="fr" lang="fr">Français</option>
+			<option value="es" lang="es">Español</option><option value="ar" lang="ar" dir="rtl">العربية</option>
+		</select>
+		<p id="nav_scope">Changes navigation and search in this browser immediately. Other controls remain in English. Save any pending settings first.</p>
+	</div>
 	<div class="settings_search_wrap">
 		<label for="settings_search">Search settings:</label>
 		<input type="search" id="settings_search" placeholder="Filter by name..." autocomplete="off">
@@ -226,7 +234,7 @@
 						prefs.disable_visit_reddit_confirmation=="on" %}checked{% endif %}>
 				</div>
 				<div class="prefs-group">
-					<label for="history">Remember reading activity in this browser</label>
+					<label for="history">Remember reading activity in this browser{% if crate::smart_feed::has_storage() %} and Reader on this server{% endif %}</label>
 					<input type="hidden" value="off" name="history">
 					<input type="checkbox" id="history" name="history" {% if prefs.history != "off" %}checked{% endif %}>
 				</div>
@@ -273,14 +281,14 @@
 			<a href="/{{ feed }}">{{ feed }}</a>
 			<form action="/r/{{ sub }}/unsubscribe/?redirect=settings" method="POST">
 				<input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">
-				<button class="unsubscribe">Unsubscribe</button>
+				<button class="unsubscribe">{% if prefs.logged_in %}Leave on Reddit{% else %}Unfollow{% endif %}</button>
 			</form>
 		</div>
 		{% endfor %}
 	</div>
 	{% if !prefs.filters.is_empty() %}
 	<div class="prefs" id="settings_filters">
-		<legend>Filtered Feeds</legend>
+		<legend>Muted in this browser</legend>
 		{% for sub in prefs.filters %}
 		<div>
 			{% let feed -%}
@@ -288,7 +296,7 @@
 			format!("r/{}", sub) -%}{% endif -%}
 			<a href="/{{ feed }}">{{ feed }}</a>
 			<form action="/r/{{ sub }}/unfilter/?redirect=settings" method="POST">
-				<button class="unfilter">Unfilter</button>
+				<button class="unfilter">Unmute</button>
 			</form>
 		</div>
 		{% endfor %}

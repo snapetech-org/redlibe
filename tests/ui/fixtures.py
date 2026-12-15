@@ -12,6 +12,9 @@ def install(root):
     comments=[dict(kind='t1',data=dict(id='seed'+str(i+1),name='t1_seed'+str(i+1),parent_id='t3_plant1',score=7+i,author='SampleReader' if i==1 else 'Springtime',created_utc=int(time.time())-520-i*100,body='Mine prefers **morning light**',body_html='<div class="md"><p>Mine prefers <strong>morning light</strong>.</p></div>')) for i in range(3)]
     listing=lambda items:dict(kind='Listing',data=dict(children=items,after=None))
     fixtures={'thread':[listing(posts[:1]),listing(comments)],'listing':listing(posts),'about':{'data':{'display_name':'gardening','subscribers':14000,'title':'Gardening','public_description':'Growing plants in every season.','wiki_enabled':True}},'subs':listing([{'kind':'t5','data':{'display_name':'gardening'}}])}
+    fixtures["first_saves"] = listing(posts[:1])
+    fixtures["first_saves"]["data"]["after"] = "t3_plant1"
+    fixtures["more_saves"] = listing(posts[1:3])
     fixtures["inbox"] = listing([
         dict(kind="t4",data=dict(id="mail1",name="t4_mail1",subject="Basil",author="Springtime",body="🌱"*120,new=True)),
         dict(kind="t1",data=dict(id="seed1",name="t1_seed1",subject="Replied",author="Springtime",body="Try watering it.",context=url,new=False))
@@ -33,6 +36,10 @@ def install(root):
       }''')
     addafter('client.rs', 'pub async fn authed_json(path:', '''  {
         if path.contains("v1/me") {return Ok((serde_json::json!({"name":"SampleReader","has_mail":true,"inbox_count":1}),None));}
+        if path.contains("/saved.json") {
+            let saved = if path.contains("after=t3_plant1") {include_str!("more_saves.json")} else {include_str!("first_saves.json")};
+            return Ok((serde_json::from_str(saved).unwrap(),None));
+        }
         if path.starts_with("/message/") {return Ok((serde_json::from_str(include_str!("inbox.json")).unwrap(),None));}
         return Ok((json(path,quarantine).await?,None))
       }''')
