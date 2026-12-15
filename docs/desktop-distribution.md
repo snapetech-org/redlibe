@@ -1,87 +1,23 @@
-# Redlib Desktop Distribution Plan (Implemented + Remaining)
+# Desktop distribution
 
-This repo now ships two desktop-oriented entry points:
+Redlibe has two desktop entry points. The browser launcher starts the bundled server and opens the system browser. The [Tauri application](../desktop/tauri/README.md) opens a dedicated window and closes its bundled server on exit. A server executable by itself is intended for operators.
 
-- `redlib` (backend server binary)
-- `redlib-desktop` (launcher binary that starts `redlib` on `127.0.0.1` and opens the browser)
+## Local data and upgrades
 
-## Current desktop behavior
+| System | Configuration directory |
+| --- | --- |
+| Linux | `$XDG_CONFIG_HOME/redlibe` or `~/.config/redlibe` |
+| macOS | `~/Library/Application Support/redlibe` |
+| Windows | `%APPDATA%\redlibe` |
 
-`redlib-desktop` will:
+Both entry points create a configuration file and session secret on first use and reuse them on subsequent launches. The server listens on loopback and prefers port 18080. If another process already uses that port, a different port may be selected. Browser storage belongs to the origin. A new port or switching between a browser and the dedicated window can present an empty library. Use Saved → Manage device bookmarks to transfer the list. Retain the existing config directory on upgrades.
 
-- create a per-user config directory:
-  - Linux: `~/.config/redlibe`
-  - macOS: `~/Library/Application Support/redlibe`
-  - Windows: `%APPDATA%\\redlibe`
-- create `session_secret` on first run and reuse it
-- create a starter `redlib.toml` if missing
-- choose a local port starting at `18080`
-- start the backend with `--address 127.0.0.1 --port <port>`
-- open the system browser to the local URL
+The launcher never needs to inspect other browsers. Use an authorized deployment for Reddit features. Keep operator credentials out of the bundle.
 
-## Local browser import support
+## Packaging
 
-Implemented in `/login`:
+The source-tag release workflow builds the server and launcher. The manually dispatched desktop workflow prepares a matching sidecar, generates icons from the repository logo, aligns the package version with Cargo.toml and builds a draft bundle. Configured runner targets are Linux x86-64, Windows x86-64, Intel Mac and Apple silicon. This matrix records build intent. It is not proof of a successfully signed release.
 
-- Firefox local import (Linux/Windows/macOS profile discovery)
-- LibreWolf local import (Linux/Windows/macOS profile discovery)
-- Chrome/Edge local import with:
-  - profile discovery
-  - plaintext cookie support
-  - encrypted-cookie decryption attempts:
-    - modern AES-GCM + `Local State` key (where available)
-    - legacy AES-CBC + Linux Secret Service / `peanuts` fallback
-    - legacy AES-CBC + macOS Keychain password lookup (`security`)
-    - Windows DPAPI decrypt path for `Local State` key via PowerShell
+Before distributing a version, verify the [signing configuration](ci-signing-secrets.md), package identity, notarization where applicable, clean installation, launch without a terminal, update from a previous version and removal. Confirm the previous library still opens after restart. Check a second launch, occupied port, closed application, failed sidecar, offline startup and provider outage. Confirm no background server survives closing a packaged window. Test each architecture independently.
 
-Notes:
-
-- Chromium encryption behavior varies by browser version and OS setup.
-- Firefox-family local import is currently the most reliable path.
-
-## Release artifacts (current CI scaffold)
-
-GitHub Actions workflow: `.github/workflows/release-build.yml`
-
-Artifacts per OS currently package:
-
-- `redlib`
-- `redlib-desktop`
-
-Formats:
-
-- Linux/macOS: `.tar.gz`
-- Windows: `.zip`
-
-## cargo-dist scaffold
-
-`dist-workspace.toml` is included as a starting point for adopting `cargo-dist`.
-
-It is not fully wired to produce desktop installers for the launcher/Tauri wrapper yet.
-
-## Tauri wrapper scaffold
-
-A non-default Tauri wrapper scaffold lives in `desktop/tauri/`.
-
-Purpose:
-
-- launch backend locally
-- present a desktop app shell
-- keep local HTTP architecture unchanged
-
-Status:
-
-- scaffolded only (not integrated into CI/release builds)
-- current production desktop path remains `redlib-desktop`
-
-Update:
-
-- release CI now also emits a `redlib-tauri-scaffold-<platform>` artifact that includes
-  the Tauri scaffold plus a platform-built `redlib` backend under `src-tauri/binaries/<platform>/`
-- native Tauri bundle CI scaffold is now included at `.github/workflows/tauri-bundle.yml`
-  and prepares a Tauri sidecar binary named `src-tauri/binaries/redlib-<target-triple>[.exe]`
-
-Signing/notarization:
-
-- still requires repository secrets and platform certificates (not configured by code alone)
-- see `docs/ci-signing-secrets.md` for recommended secret names and setup checklists
+See the [current evidence](READINESS.md) for what has been exercised locally.

@@ -1,4 +1,7 @@
-# Feature gap backlog: redlib-extended vs full Reddit clients
+# Historical feature comparison
+
+> This is an earlier planning snapshot. The [current release checklist](READINESS.md) supersedes its status and setup guidance. Browser session imports have been removed from the running app.
+
 
 This document maps the **feature surface of full Reddit clients** (e.g. Sync, Hydra) onto **Redlib** and **redlib-extended**, and turns it into a prioritized backlog. The goal is to bring redlib-extended in line with “full Reddit client” capabilities where feasible, while keeping its privacy-first, self-hosted stance.
 

@@ -1,4 +1,4 @@
-# docker-compose -f docker-compose.dev.yml up -d
+# docker compose -f compose.dev.yaml up --build -d
 version: "3.8"
 
 services:
@@ -7,8 +7,9 @@ services:
     restart: always
     container_name: "redlib"
     ports:
-      - 8080:8080 # Specify `127.0.0.1:8080:8080` instead if using a reverse proxy
-    user: nobody
+      - "127.0.0.1:8080:8080"
+    environment:
+      REDLIB_REQUIRE_REGISTERED_ACCESS: "on"
     read_only: true
     security_opt:
       - no-new-privileges:true

@@ -2,15 +2,15 @@
 WantedBy=default.target
 
 [Container]
-AutoUpdate=registry
 ContainerName=redlib
 DropCapability=ALL
 EnvironmentFile=.env
 HealthCmd=["wget","--spider","-q","--tries=1","http://localhost:8080/settings"]
 HealthInterval=5m
 HealthTimeout=3s
-Image=quay.io/redlib/redlib:latest
+Image=localhost/redlibe:local
+Environment=REDLIB_REQUIRE_REGISTERED_ACCESS=on
 NoNewPrivileges=true
-PublishPort=8080:8080
+PublishPort=127.0.0.1:8080:8080
 ReadOnly=true
-User=nobody
+User=10001

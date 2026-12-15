@@ -1,4 +1,7 @@
-# redlib-extended — Implementation Assessment
+# Historical assessment
+
+> This is an earlier planning snapshot. The [current release checklist](docs/READINESS.md) supersedes its status and setup guidance. Browser session imports have been removed from the running app.
+
 
 Assessment of the extended implementation (auth, OAuth, API, voting) with suggestions, fixes, and oversights.
 

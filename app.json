@@ -1,6 +1,6 @@
 {
-  "name": "Redlib",
-  "description": "Private front-end for Reddit",
+  "name": "Redlibe",
+  "description": "Redlibe discussion reader",
   "buildpacks": [
     {
       "url": "https://github.com/emk/heroku-buildpack-rust"
@@ -11,6 +11,7 @@
   ],
   "stack": "container",
   "env": {
+    "REDLIB_REQUIRE_REGISTERED_ACCESS": { "value": "on" },
     "REDLIB_DEFAULT_THEME": {
       "required": false
     },
