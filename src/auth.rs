@@ -16,7 +16,7 @@ use std::sync::LazyLock;
 use askama::Template;
 
 use aes_gcm::{
-	aead::{Aead, KeyInit},
+	aead::{Aead, AeadCore, KeyInit},
 	Aes256Gcm, Nonce,
 };
 use base64::{engine::general_purpose, Engine as _};
@@ -357,14 +357,12 @@ pub fn encrypt_session(data: &SessionData) -> Option<String> {
 	let key_bytes = session_key();
 	let cipher = Aes256Gcm::new_from_slice(&key_bytes).ok()?;
 
-	let mut nonce_bytes = [0u8; 12];
-	rand::rngs::OsRng.fill_bytes(&mut nonce_bytes);
-	let nonce = Nonce::from_slice(&nonce_bytes);
+	let nonce = Aes256Gcm::generate_nonce(rand::rngs::OsRng);
 
 	let plaintext = serde_json::to_vec(data).ok()?;
-	let ciphertext = cipher.encrypt(nonce, plaintext.as_ref()).ok()?;
+	let ciphertext = cipher.encrypt(&nonce, plaintext.as_ref()).ok()?;
 
-	let mut combined = nonce_bytes.to_vec();
+	let mut combined = nonce.to_vec();
 	combined.extend_from_slice(&ciphertext);
 
 	Some(general_purpose::STANDARD.encode(combined))
@@ -390,14 +388,12 @@ pub fn encrypt_vault(vault: &SessionVault) -> Option<String> {
 	let key_bytes = session_key();
 	let cipher = Aes256Gcm::new_from_slice(&key_bytes).ok()?;
 
-	let mut nonce_bytes = [0u8; 12];
-	rand::rngs::OsRng.fill_bytes(&mut nonce_bytes);
-	let nonce = Nonce::from_slice(&nonce_bytes);
+	let nonce = Aes256Gcm::generate_nonce(rand::rngs::OsRng);
 
 	let plaintext = serde_json::to_vec(vault).ok()?;
-	let ciphertext = cipher.encrypt(nonce, plaintext.as_ref()).ok()?;
+	let ciphertext = cipher.encrypt(&nonce, plaintext.as_ref()).ok()?;
 
-	let mut combined = nonce_bytes.to_vec();
+	let mut combined = nonce.to_vec();
 	combined.extend_from_slice(&ciphertext);
 
 	Some(general_purpose::STANDARD.encode(combined))
