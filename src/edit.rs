@@ -13,13 +13,7 @@ use crate::utils::redirect;
 const MAX_BODY_SIZE: usize = 64 * 1024;
 const MAX_TEXT_LENGTH: usize = 40000;
 
-fn safe_return_to(raw: &str) -> &str {
-	if raw.starts_with('/') && !raw.starts_with("//") {
-		raw
-	} else {
-		"/"
-	}
-}
+use crate::vote::safe_return_to;
 
 /// POST /edit — edit (POST /api/editusertext) or delete (POST /api/del) a comment or self-post.
 pub async fn submit(req: Request<Body>) -> Result<Response<Body>, String> {

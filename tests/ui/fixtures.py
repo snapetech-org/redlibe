@@ -12,6 +12,10 @@ def install(root):
     comments=[dict(kind='t1',data=dict(id='seed'+str(i+1),name='t1_seed'+str(i+1),parent_id='t3_plant1',score=7+i,author='SampleReader' if i==1 else 'Springtime',created_utc=int(time.time())-520-i*100,body='Mine prefers **morning light**',body_html='<div class="md"><p>Mine prefers <strong>morning light</strong>.</p></div>')) for i in range(3)]
     listing=lambda items:dict(kind='Listing',data=dict(children=items,after=None))
     fixtures={'thread':[listing(posts[:1]),listing(comments)],'listing':listing(posts),'about':{'data':{'display_name':'gardening','subscribers':14000,'title':'Gardening','public_description':'Growing plants in every season.','wiki_enabled':True}},'subs':listing([{'kind':'t5','data':{'display_name':'gardening'}}])}
+    fixtures["inbox"] = listing([
+        dict(kind="t4",data=dict(id="mail1",name="t4_mail1",subject="Basil",author="Springtime",body="🌱"*120,new=True)),
+        dict(kind="t1",data=dict(id="seed1",name="t1_seed1",subject="Replied",author="Springtime",body="Try watering it.",context=url,new=False))
+    ])
     import copy
     locked = copy.deepcopy(fixtures["thread"])
     locked[0]["data"]["children"][0]["data"]["locked"] = True
@@ -28,10 +32,26 @@ def install(root):
         return Ok(serde_json::from_str(sample).unwrap());
       }''')
     addafter('client.rs', 'pub async fn authed_json(path:', '''  {
-        if path.contains("v1/me") {return Ok((serde_json::json!({"name":"SampleReader","has_mail":false}),None));}
+        if path.contains("v1/me") {return Ok((serde_json::json!({"name":"SampleReader","has_mail":true,"inbox_count":1}),None));}
+        if path.starts_with("/message/") {return Ok((serde_json::from_str(include_str!("inbox.json")).unwrap(),None));}
         return Ok((json(path,quarantine).await?,None))
       }''')
-    addafter('client.rs', 'pub async fn authed_post(path:', '''  {eprintln!("SAMPLE rejected {}",path);return Err("The sample account is unavailable".to_string());}''')
+    addafter('client.rs', 'pub async fn authed_post(path:', '''  {
+        let form: std::collections::HashMap<String,String> = url::form_urlencoded::parse(body_str.as_bytes()).into_owned().collect();
+        let get = |key:&str| form.get(key).map(String::as_str).unwrap_or("");
+        if path == "/api/submit" && get("sr") == "gardening" && get("title") == "Test submission" &&
+              ((get("kind") == "link" && get("url") == "https://example.org/garden") ||
+               (get("kind") == "self" && get("text") == "Test body")) {
+            return Ok((serde_json::json!({"json":{"data":{"url":"https://www.reddit.com/r/gardening/comments/plant1/winter_basil/"}}}),None));
+        }
+        if (path == "/api/comment" && matches!(get("thing_id"), "t4_mail1"|"t1_seed1") && get("text") == "Thanks") ||
+           (matches!(path.as_str(),"/api/vote"|"/api/save"|"/api/unsave"|"/api/del") && get("id") == "t1_seed2") ||
+           (path == "/api/editusertext" && get("thing_id") == "t1_seed2" && get("text") == "Updated") ||
+           (path == "/api/read_message" && get("id") == "t4_mail1") {
+            return Ok((serde_json::json!({}),None));
+        }
+        return Err("The sample account is unavailable".to_string());
+      }''')
     addafter('auth.rs','pub fn from_request(req:', '''  if std::env::var("SAMPLE_READER").is_ok() {
         return AuthContext::UserSession(SessionData{username: "SampleReader".into(), access_token:"".into(),refresh_token:"".into(),csrf_token:"local-test".into(),safety_controls:true,expires_at:0});
       }''')

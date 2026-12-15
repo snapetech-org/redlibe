@@ -1,7 +1,5 @@
-use arc_swap::ArcSwap;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::{env::var, fs::read_to_string, sync::LazyLock};
 
 /// This is the local static that is initialized at runtime (technically at
@@ -16,29 +14,12 @@ pub const DEFAULT_PUSHSHIFT_FRONTEND: &str = "undelete.pullpush.io";
 /// Override with the `REDLIB_USER_AGENT` environment variable.
 pub const DEFAULT_USER_AGENT: &str = "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0";
 
-/// Runtime-overridable User-Agent. Set by the SSH import flow to match the
-/// remote browser's exact UA. Takes priority over `REDLIB_USER_AGENT` and the
-/// compiled-in default. Initialized to an empty string (= not set).
-pub static RUNTIME_USER_AGENT: LazyLock<ArcSwap<String>> = LazyLock::new(|| ArcSwap::from_pointee(String::new()));
-
-/// Returns the effective outbound User-Agent string. Priority:
-/// 1. `RUNTIME_USER_AGENT` (set at runtime by SSH import)
-/// 2. `REDLIB_USER_AGENT` env/config
-/// 3. `DEFAULT_USER_AGENT`
+/// Use the configured application identity for registered clients.
 pub fn get_user_agent() -> String {
 	if CONFIG.oauth_client_id.is_some() {
 		return CONFIG.user_agent.clone().unwrap_or_else(|| concat!("Redlibe/", env!("CARGO_PKG_VERSION"), " (+https://github.com/snapetech-org/redlibe)").to_owned());
 	}
-	let runtime = RUNTIME_USER_AGENT.load();
-	if !runtime.is_empty() {
-		return (**runtime).clone();
-	}
 	CONFIG.user_agent.clone().unwrap_or_else(|| DEFAULT_USER_AGENT.to_string())
-}
-
-/// Override the outbound User-Agent at runtime (e.g. after SSH import).
-pub fn set_runtime_user_agent(ua: String) {
-	RUNTIME_USER_AGENT.store(Arc::new(ua));
 }
 
 /// Stores the configuration parsed from the environment variables and the
@@ -162,18 +143,6 @@ pub struct Config {
 	#[serde(rename = "REDLIB_SESSION_SECRET", skip_serializing)]
 	pub(crate) session_secret: Option<String>,
 
-	/// Raw Reddit bearer token. When set, all API calls use this token directly,
-	/// bypassing the anonymous spoofed-token flow entirely.
-	#[serde(rename = "REDLIB_RAW_TOKEN", skip_serializing)]
-	pub(crate) raw_token: Option<String>,
-
-	/// Browser-exported Reddit token. Accepts the raw `token_v2` cookie value
-	/// from a Firefox/LibreWolf session — the JWT payload is decoded to extract
-	/// the bearer token. Falls back to treating the value as a raw bearer token
-	/// if JWT decoding fails. Lower priority than `REDLIB_RAW_TOKEN`.
-	#[serde(rename = "REDLIB_BROWSER_TOKEN", skip_serializing)]
-	pub(crate) browser_token: Option<String>,
-
 	/// Set to `on` to add the `Secure` attribute to all session and CSRF cookies.
 	/// Enable this when running behind HTTPS. Defaults to off (safe for HTTP-only
 	/// local setups).
@@ -189,31 +158,6 @@ pub struct Config {
 	#[serde(rename = "REDLIB_DB_PATH", skip_serializing)]
 	pub(crate) db_path: Option<String>,
 
-	// --- SSH browser-token import (redlib-extended) ---
-	/// SSH hostname (or alias) of the machine running the browser whose session
-	/// to import. Pre-fills the login page form. Default: `kspld0`.
-	#[serde(rename = "REDLIB_SSH_HOST", skip_serializing)]
-	pub(crate) ssh_host: Option<String>,
-
-	/// SSH username on the remote machine. Default: `keith`.
-	#[serde(rename = "REDLIB_SSH_USER", skip_serializing)]
-	pub(crate) ssh_user: Option<String>,
-
-	/// Path to the SSH identity file used for the import connection.
-	/// Default: `~/.ssh/id_ed25519`.
-	#[serde(rename = "REDLIB_SSH_KEY", skip_serializing)]
-	pub(crate) ssh_key: Option<String>,
-
-	/// SSH connection timeout in seconds. Default: `15`.
-	#[serde(rename = "REDLIB_SSH_TIMEOUT", skip_serializing)]
-	pub(crate) ssh_timeout: Option<String>,
-
-	/// Whether to verify SSH host keys. When disabled (default), new hosts are
-	/// automatically added to known_hosts. When enabled, strict host key checking
-	/// is used — the host must already be in known_hosts or connection will fail.
-	/// Default: `false` (accept-new).
-	#[serde(rename = "REDLIB_SSH_STRICT_HOST_KEY_CHECKING", skip_serializing)]
-	pub(crate) ssh_strict_host_key_checking: Option<String>,
 }
 
 impl Config {
@@ -276,16 +220,9 @@ impl Config {
 			oauth_client_secret: parse("REDLIB_OAUTH_CLIENT_SECRET"),
 			oauth_redirect_uri: parse("REDLIB_OAUTH_REDIRECT_URI"),
 			session_secret: parse("REDLIB_SESSION_SECRET"),
-			raw_token: parse("REDLIB_RAW_TOKEN"),
-			browser_token: parse("REDLIB_BROWSER_TOKEN"),
 			secure_cookies: parse("REDLIB_SECURE_COOKIES"),
 			enable_local_state: parse("REDLIB_ENABLE_LOCAL_STATE"),
 			db_path: parse("REDLIB_DB_PATH"),
-			ssh_host: parse("REDLIB_SSH_HOST"),
-			ssh_user: parse("REDLIB_SSH_USER"),
-			ssh_key: parse("REDLIB_SSH_KEY"),
-			ssh_timeout: parse("REDLIB_SSH_TIMEOUT"),
-			ssh_strict_host_key_checking: parse("REDLIB_SSH_STRICT_HOST_KEY_CHECKING"),
 		}
 	}
 }
@@ -355,16 +292,9 @@ fn get_setting_from_config(name: &str, config: &Config) -> Option<String> {
 		"REDLIB_OAUTH_CLIENT_SECRET" => config.oauth_client_secret.clone(),
 		"REDLIB_OAUTH_REDIRECT_URI" => config.oauth_redirect_uri.clone(),
 		"REDLIB_SESSION_SECRET" => config.session_secret.clone(),
-		"REDLIB_RAW_TOKEN" => config.raw_token.clone(),
-		"REDLIB_BROWSER_TOKEN" => config.browser_token.clone(),
 		"REDLIB_SECURE_COOKIES" => config.secure_cookies.clone(),
 		"REDLIB_ENABLE_LOCAL_STATE" => config.enable_local_state.clone(),
 		"REDLIB_DB_PATH" => config.db_path.clone(),
-		"REDLIB_SSH_HOST" => config.ssh_host.clone(),
-		"REDLIB_SSH_USER" => config.ssh_user.clone(),
-		"REDLIB_SSH_KEY" => config.ssh_key.clone(),
-		"REDLIB_SSH_TIMEOUT" => config.ssh_timeout.clone(),
-		"REDLIB_SSH_STRICT_HOST_KEY_CHECKING" => config.ssh_strict_host_key_checking.clone(),
 		_ => None,
 	}
 }

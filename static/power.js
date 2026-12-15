@@ -756,14 +756,16 @@
 		fetch("/api/v1/me", { credentials: "same-origin" })
 			.then(function(r) { return r.ok ? r.json() : null; })
 			.then(function(data) {
-				if (!data) return;
+				if (!data || (data.name || data.data?.name) !== document.body.dataset.account) return;
 				var has_mail = data.has_mail || (data.data && data.data.has_mail);
 				var count = data.inbox_count || (data.data && data.data.inbox_count) || 0;
 				if (!has_mail && count <= 0) return;
 				var badge = document.createElement("span");
 				badge.className = "inbox_nav_badge";
 				badge.textContent = count > 0 ? (count > 99 ? "99+" : String(count)) : "●";
-				userMenu.appendChild(badge);
+				badge.setAttribute("aria-label", count > 0 ? count + " unread messages" : "Unread messages");
+				const inbox = document.querySelector('[data-tab="inbox"]');
+				(inbox || userMenu).appendChild(badge);
 			})
 			.catch(function() {});
 	}

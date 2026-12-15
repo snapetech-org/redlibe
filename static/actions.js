@@ -123,7 +123,7 @@
 		const confirmation = form.dataset.confirm || (form.querySelector('input[name="action"][value="delete"]') && "Permanently delete this content?");
 		if (confirmation && !confirm(confirmation)) { event.preventDefault(); return; }
 		const path = form.getAttribute("action");
-		if (!drafts.has(form) && !["/vote", "/save", "/edit", "/comment", "/block", "/report"].includes(path)) return;
+		if (!drafts.has(form) && !["/vote", "/save", "/edit", "/comment", "/block", "/report", "/inbox/read", "/inbox/read-all"].includes(path)) return;
 		event.preventDefault();
 		if (form.getAttribute("aria-busy") === "true") return;
 		const data = new URLSearchParams(new FormData(form));

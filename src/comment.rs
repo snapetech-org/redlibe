@@ -1,6 +1,6 @@
 //! Comment submission (reply to post or comment).
 //!
-//! `POST /comment` — submit a reply. Form: parent (fullname t1_ or t3_), text, csrf_token, return_to.
+//! `POST /comment` — submit a reply. Form: parent (fullname t1_, t3_ or t4_), text, csrf_token, return_to.
 //! Requires auth and `submit` scope.
 
 use std::collections::HashMap;
@@ -14,13 +14,7 @@ use crate::utils::redirect;
 const MAX_BODY_SIZE: usize = 64 * 1024;
 const MAX_COMMENT_LENGTH: usize = 10000;
 
-fn safe_return_to(raw: &str) -> &str {
-	if raw.starts_with('/') && !raw.starts_with("//") {
-		raw
-	} else {
-		"/"
-	}
-}
+use crate::vote::safe_return_to;
 
 /// `POST /comment` — submit a comment or reply to Reddit.
 pub async fn submit(req: Request<Body>) -> Result<Response<Body>, String> {
@@ -42,8 +36,11 @@ pub async fn submit(req: Request<Body>) -> Result<Response<Body>, String> {
 	let parent = form.get("parent").ok_or("Missing 'parent' (thing ID)")?.trim();
 	let text = form.get("text").ok_or("Missing 'text'")?.trim();
 
-	if !parent.starts_with("t1_") && !parent.starts_with("t3_") {
-		return Err("Invalid parent: must be t1_ (comment) or t3_ (post)".to_string());
+	if !parent
+		.split_once('_')
+		.is_some_and(|(kind, id)| matches!(kind, "t1" | "t3" | "t4") && !id.is_empty() && id.bytes().all(|c| c.is_ascii_alphanumeric()))
+	{
+		return Err("Choose a comment, post or message to reply to.".to_string());
 	}
 	if text.is_empty() {
 		return Err("Comment text cannot be empty".to_string());
@@ -53,7 +50,7 @@ pub async fn submit(req: Request<Body>) -> Result<Response<Body>, String> {
 	}
 
 	let body_str = format!(
-		"api_type=json&parent={}&text={}",
+		"api_type=json&thing_id={}&text={}",
 		percent_encoding::utf8_percent_encode(parent, percent_encoding::NON_ALPHANUMERIC),
 		percent_encoding::utf8_percent_encode(text, percent_encoding::NON_ALPHANUMERIC),
 	);

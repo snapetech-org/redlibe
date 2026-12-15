@@ -168,9 +168,9 @@ impl Default for SessionVault {
 pub enum AuthContext {
 	/// A logged-in Reddit user with a real OAuth access token.
 	UserSession(SessionData),
-	/// A raw bearer token provided via `REDLIB_RAW_TOKEN` env var.
+	/// A bearer token explicitly supplied by an API caller.
 	RawBearer(String),
-	/// Anonymous — no credentials; falls through to the spoofed `OAUTH_CLIENT`.
+	/// Anonymous — no credentials; uses the configured guest read backend.
 	Anonymous,
 }
 

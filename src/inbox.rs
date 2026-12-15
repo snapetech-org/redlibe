@@ -20,7 +20,8 @@ pub struct InboxMessage {
 	pub fullname: String,
 	pub subject: String,
 	pub author: String,
-	pub body_preview: String,
+	pub body: String,
+	pub context: String,
 	pub created: String,
 	pub new: bool,
 	pub kind: String,
@@ -40,26 +41,20 @@ fn parse_inbox_listing(json: &Value) -> Vec<InboxMessage> {
 		let data = &item["data"];
 		let created_utc = data["created_utc"].as_f64().unwrap_or(0.0);
 		let created = crate::utils::time(created_utc).1;
-		let body_html = val(data, "body_html");
-		let body_plain: String = body_html
-			.replace("<p>", " ")
-			.replace("</p>", " ")
-			.replace("<br>", " ")
-			.replace("</br>", " ")
-			.replace('<', " ")
-			.replace('>', " ");
-		let body_preview: String = body_plain.split_whitespace().take(30).collect::<Vec<_>>().join(" ");
-		let body_preview = if body_preview.len() > 150 {
-			format!("{}...", &body_preview[..147])
+		let body = val(data, "body");
+		let context = val(data, "context");
+		let context = if context.starts_with("/r/") && context.contains("/comments/") {
+			crate::vote::safe_return_to(&context).to_owned()
 		} else {
-			body_preview
+			String::new()
 		};
 		out.push(InboxMessage {
 			id: val(data, "id"),
 			fullname: val(data, "name"),
 			subject: val(data, "subject"),
 			author: val(data, "author"),
-			body_preview,
+			body,
+			context,
 			created,
 			new: data["new"].as_bool().unwrap_or(false),
 			kind: item["kind"].as_str().unwrap_or("").to_string(),
@@ -95,7 +90,7 @@ const MAX_SUBJECT_LENGTH: usize = 100;
 pub async fn list(req: Request<Body>) -> Result<Response<Body>, String> {
 	let auth = AuthContext::from_request(&req);
 	if !auth.is_authenticated() {
-		return Ok(redirect("/login"));
+		return Ok(redirect("/login?return_to=%2Finbox"));
 	}
 	let url = req.uri().to_string();
 	let tab = param(&url, "tab").unwrap_or_else(|| "inbox".to_string());
@@ -126,7 +121,7 @@ pub async fn list(req: Request<Body>) -> Result<Response<Body>, String> {
 pub async fn compose_get(req: Request<Body>) -> Result<Response<Body>, String> {
 	let auth = AuthContext::from_request(&req);
 	if !auth.is_authenticated() {
-		return Ok(redirect("/login"));
+		return Ok(redirect("/login?return_to=%2Finbox%2Fcompose"));
 	}
 	let url = req.uri().to_string();
 	let to = param(&url, "to").unwrap_or_default();
@@ -159,7 +154,7 @@ pub async fn compose_post(req: Request<Body>) -> Result<Response<Body>, String> 
 	if to.is_empty() {
 		return Err("Recipient is required.".to_string());
 	}
-	if subject.len() > MAX_SUBJECT_LENGTH {
+	if subject.chars().count() > MAX_SUBJECT_LENGTH {
 		return Err(format!("Subject must be at most {} characters.", MAX_SUBJECT_LENGTH));
 	}
 	if text.is_empty() {
@@ -196,7 +191,7 @@ pub async fn compose_post(req: Request<Body>) -> Result<Response<Body>, String> 
 			return Ok(res);
 		}
 	}
-	let mut res = redirect("/inbox");
+	let mut res = redirect(crate::vote::safe_return_to(form.get("return_to").map(String::as_str).unwrap_or("/inbox")));
 	if let Some(s) = session_updated {
 		update_session_cookie(&mut res, &s);
 	}
@@ -217,15 +212,19 @@ pub async fn read_message(req: Request<Body>) -> Result<Response<Body>, String> 
 	}
 	let form: HashMap<String, String> = url::form_urlencoded::parse(&body_bytes).map(|(k, v)| (k.into_owned(), v.into_owned())).collect();
 
+	validate_csrf_token(&auth, form.get("csrf_token").map(String::as_str).unwrap_or_default())?;
 	let id = form.get("id").map(|s| s.trim()).unwrap_or("");
-	if id.is_empty() {
+	if !id
+		.split_once('_')
+		.is_some_and(|(kind, tail)| matches!(kind, "t1" | "t4") && !tail.is_empty() && tail.bytes().all(|c| c.is_ascii_alphanumeric()))
+	{
 		return Err("Message ID is required.".to_string());
 	}
 
 	let body_str = format!("id={}", percent_encoding::utf8_percent_encode(id, percent_encoding::NON_ALPHANUMERIC));
 	let (_, session_updated) = authed_post("/api/read_message".to_string(), body_str, &auth).await?;
 
-	let mut res = redirect("/inbox");
+	let mut res = redirect(crate::vote::safe_return_to(form.get("return_to").map(String::as_str).unwrap_or("/inbox")));
 	if let Some(s) = session_updated {
 		update_session_cookie(&mut res, &s);
 	}
@@ -239,11 +238,35 @@ pub async fn read_all(req: Request<Body>) -> Result<Response<Body>, String> {
 		return Err("You must be logged in to read messages.".to_string());
 	}
 
+	let bytes = hyper::body::to_bytes(req.into_body()).await.map_err(|e| e.to_string())?;
+	if bytes.len() > MAX_BODY_SIZE {
+		return Err("Request body too large.".into());
+	}
+	let form: HashMap<String, String> = url::form_urlencoded::parse(&bytes).into_owned().collect();
+	validate_csrf_token(&auth, form.get("csrf_token").map(String::as_str).unwrap_or_default())?;
 	let (_, session_updated) = authed_post("/api/read_all_messages".to_string(), String::new(), &auth).await?;
 
-	let mut res = redirect("/inbox");
+	let mut res = redirect(crate::vote::safe_return_to(form.get("return_to").map(String::as_str).unwrap_or("/inbox")));
 	if let Some(s) = session_updated {
 		update_session_cookie(&mut res, &s);
 	}
 	Ok(res)
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn unicode_messages_keep_their_body_and_only_use_local_context() {
+		let text = "🌱".repeat(120);
+		let data = serde_json::json!({"data":{"children":[
+			{"kind":"t4","data":{"body":text, "context":"https://example.org/private"}},
+			{"kind":"t1","data":{"body":"hello", "context":"/r/gardening/comments/plant1/title/seed1/"}}
+		]}});
+		let rows = parse_inbox_listing(&data);
+		assert_eq!(rows[0].body, text);
+		assert!(rows[0].context.is_empty());
+		assert_eq!(rows[1].context, "/r/gardening/comments/plant1/title/seed1/");
+	}
 }

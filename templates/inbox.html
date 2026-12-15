@@ -22,7 +22,8 @@
 				<div class="inbox_tab_actions">
 					<a href="/inbox/compose" class="compose_link">Compose</a>
 					{% if tab != "sent" %}
-					<form method="POST" action="/inbox/read-all">
+					<form method="POST" action="/inbox/read-all" data-confirm="Mark all Reddit messages as read?">
+						<input type="hidden" name="return_to" value="{{ url }}">
 						<input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">
 						<button type="submit" class="mark_all_read">Mark all read</button>
 					</form>
@@ -43,18 +44,31 @@
 					</div>
 					<span class="inbox_meta">u/{{ msg.author }} · {{ msg.created }}</span>
 				</header>
-				<p class="inbox_preview">{{ msg.body_preview }}</p>
+				<p class="message_text" dir="auto">{{ msg.body }}</p>
+				{% if msg.context != "" %}<a class="inbox_link" href="{{ msg.context }}">Open discussion</a>{% endif %}
+				{% if tab != "sent" && msg.author != "[deleted]" && (msg.kind == "t1" || msg.kind == "t4") %}
+				<details class="reply_box"><summary class="reply_btn">{% if msg.kind == "t4" %}Reply privately{% else %}Reply publicly{% endif %}</summary>
+					<form method="post" action="/comment" class="reply_form">
+						<input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">
+						<input type="hidden" name="parent" value="{{ msg.fullname }}">
+						<input type="hidden" name="return_to" value="{{ url }}">
+						<label>Reply to u/{{ msg.author }}<textarea name="text" rows="4" required maxlength="10000"></textarea></label>
+						<button type="submit" class="submit">{% if msg.kind == "t4" %}Send private reply{% else %}Post public reply{% endif %}</button>
+					</form>
+				</details>
+				{% endif %}
 				<div class="inbox_actions">
 					<div class="inbox_primary_actions">
 						{% if msg.new %}
 						<form method="POST" action="/inbox/read">
+							<input type="hidden" name="return_to" value="{{ url }}">
 							<input type="hidden" name="id" value="{{ msg.fullname }}">
 							<input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">
 							<button type="submit" class="mark_read">Mark read</button>
 						</form>
 						{% endif %}
 					</div>
-					<a href="https://www.reddit.com/message/messages/{{ msg.id }}" rel="nofollow" class="inbox_link">View on Reddit</a>
+					{% if msg.kind == "t4" %}<a href="https://www.reddit.com/message/messages/{{ msg.id }}" rel="nofollow noreferrer" class="inbox_link">View on Reddit</a>{% endif %}
 				</div>
 			</article>
 			{% endfor %}

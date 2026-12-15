@@ -140,8 +140,8 @@ pub async fn me(req: Request<Body>) -> Result<Response<Body>, String> {
 /// JSON body: `{ "thing_id": "t3_abc123", "dir": 1 }`
 /// Or form-encoded: `thing_id=t3_abc123&dir=1`
 ///
-/// Requires authentication. No CSRF token required for API calls
-/// (Bearer token acts as the auth proof).
+/// An explicit bearer token authorizes API requests. Browser sessions must
+/// provide the active form token in X-CSRF-Token.
 pub async fn api_vote(req: Request<Body>) -> Result<Response<Body>, String> {
 	let auth = api_auth(&req);
 
@@ -149,6 +149,9 @@ pub async fn api_vote(req: Request<Body>) -> Result<Response<Body>, String> {
 		return json_error(401, "Authentication required");
 	}
 
+	if crate::auth::validate_csrf_token(&auth, req.headers().get("x-csrf-token").and_then(|v| v.to_str().ok()).unwrap_or_default()).is_err() {
+		return json_error(403, "Session changed. Refresh the page.");
+	}
 	// Read body (enforce size limit)
 	let body_bytes = hyper::body::to_bytes(req.into_body()).await.map_err(|e| e.to_string())?;
 	if body_bytes.len() > MAX_BODY_SIZE {
