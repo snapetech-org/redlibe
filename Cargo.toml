@@ -3,7 +3,7 @@ name = "redlib"
 description = " Alternative private front-end to Reddit"
 license = "AGPL-3.0-only"
 repository = "https://github.com/redlib-org/redlib"
-version = "0.36.3"
+version = "0.37.0"
 authors = [
     "Matthew Esposito <matt+cargo@matthew.science>",
     "spikecodes <19519553+spikecodes@users.noreply.github.com>",
@@ -67,15 +67,9 @@ aes-gcm = "0.10"
 rand = "0.8"
 hkdf = "0.13"
 sha2 = "0.11"
-# redlib-extended: tilde expansion for SSH key paths
-shellexpand = "3.1"
 rusqlite = { version = "0.32.1", features = ["bundled"] }
 r2d2 = "0.8.10"
 r2d2_sqlite = "0.25.0"
-pbkdf2 = "0.13"
-sha1 = "0.11"
-cbc = "0.2"
-aes = "0.9.3"
 
 [dev-dependencies]
 rcgen = "0.14.7"
