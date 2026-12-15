@@ -152,6 +152,7 @@ pub fn upstream_metrics_snapshot_json() -> String {
 
 fn oauth_backend_label() -> &'static str {
 	match &OAUTH_CLIENT.load().backend {
+		OauthBackendImpl::Registered => "registered",
 		OauthBackendImpl::GenericWeb(_) => "generic_web",
 		OauthBackendImpl::MobileSpoof(_) => "mobile_spoof",
 	}
@@ -420,6 +421,9 @@ fn request(method: &'static Method, path: String, redirect: bool, quarantine: bo
 
 	{
 		let client = OAUTH_CLIENT.load_full();
+		if client.headers_map.is_empty() {
+			return async { Err("Feed access is temporarily unavailable".to_string()) }.boxed();
+		}
 		for (key, value) in client.headers_map.clone() {
 			headers.push((key, value));
 		}
@@ -622,14 +626,9 @@ async fn json_once(path: String, quarantine: bool, attempt: u8) -> Result<Value,
 		Err(format!("{msg}: {e} | {path}"))
 	};
 
-	// First, handle rolling over the OAUTH_CLIENT if need be.
 	let current_rate_limit = OAUTH_RATELIMIT_REMAINING.load(Ordering::SeqCst);
 	let is_rolling_over = OAUTH_IS_ROLLING_OVER.load(Ordering::SeqCst);
-	if current_rate_limit < 10 && !is_rolling_over {
-		warn!("Rate limit {current_rate_limit} is low. Spawning force_refresh_token()");
-		tokio::spawn(force_refresh_token());
-	}
-	OAUTH_RATELIMIT_REMAINING.fetch_sub(1, Ordering::SeqCst);
+	let _ = OAUTH_RATELIMIT_REMAINING.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| Some(n.saturating_sub(1)));
 
 	// Fetch the url...
 	match reddit_get(path.clone(), quarantine).await {
@@ -665,8 +664,6 @@ async fn json_once(path: String, quarantine: bool, attempt: u8) -> Result<Value,
 					let has_remaining = body.has_remaining();
 
 					if !has_remaining {
-						// Rate limited, so spawn a force_refresh_token()
-						tokio::spawn(force_refresh_token());
 						return match reset {
 							Some(val) => Err(format!(
 								"Reddit rate limit exceeded. Try refreshing in a few seconds.\

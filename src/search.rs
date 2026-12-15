@@ -192,7 +192,7 @@ pub async fn find(req: Request<Body>) -> Result<Response<Body>, String> {
 					recent_searches: recent_searches.clone(),
 					saved_searches: saved_searches.clone(),
 				});
-				if !query.is_empty() {
+				if !query.is_empty() && setting(&req, "history") != "off" {
 					let val = recent_searches_cookie_value(&req, &query);
 					if !val.is_empty() {
 						res.insert_cookie(

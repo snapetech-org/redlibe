@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 // CRATES
-use crate::server::ResponseExt;
+use crate::server::{RequestExt, ResponseExt};
 use crate::subreddit::join_until_size_limit;
 use crate::utils::{deflate_decompress, redirect, template, Preferences};
 use askama::Template;
@@ -24,7 +24,7 @@ struct SettingsTemplate {
 
 // CONSTANTS
 
-const PREFS: [&str; 28] = [
+const PREFS: [&str; 29] = [
 	"theme",
 	"front_page",
 	"layout",
@@ -51,6 +51,7 @@ const PREFS: [&str; 28] = [
 	"font_size",
 	"show_only_media",
 	"enable_offline",
+	"history",
 	"use_subreddit_theme",
 	"low_data",
 ];
@@ -137,7 +138,7 @@ fn set_cookies_method(req: Request<Body>, remove_cookies: bool) -> Response<Body
 		None => "/".to_string(),
 	};
 
-	let mut response = redirect(&path);
+	let mut response = redirect(crate::vote::safe_return_to(&path));
 
 	for name in PREFS {
 		match form.get(name) {
@@ -377,4 +378,16 @@ pub async fn import_json(req: Request<Body>) -> Result<Response<Body>, String> {
 
 	let url = format!("/settings/restore/?{}", prefs.to_urlencoded().map_err(|e| e.to_string())?);
 	Ok(redirect(&url))
+}
+
+/// Clear only local activity cookies. The settings and subscriptions survive.
+pub async fn clear_history(req: Request<Body>) -> Result<Response<Body>, String> {
+	let mut res = Response::builder().status(204).body(Body::empty()).unwrap_or_default();
+	for cookie in req.cookies() {
+		let key = cookie.name();
+		if key == "recent_searches" || key == "collapsed_comment_ids" || key.strip_prefix("read_ids").is_some_and(|n| n.chars().all(|c| c.is_ascii_digit())) {
+			res.remove_cookie(key.to_owned());
+		}
+	}
+	Ok(res)
 }

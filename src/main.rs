@@ -356,6 +356,8 @@ async fn main() {
 		.at("/settings.js")
 		.get(|_| resource(include_str!("../static/settings.js"), "text/javascript", false).boxed());
 	app.at("/actions.js").get(|_| resource(include_str!("../static/actions.js"), "text/javascript", false).boxed());
+	app.at("/offline.html").get(|_| resource(include_str!("../static/offline.html"), "text/html; charset=utf-8", false).boxed());
+	app.at("/device.js").get(|_| resource(include_str!("../static/device.js"), "text/javascript", false).boxed());
 	app.at("/library.js").get(|_| resource(include_str!("../static/library.js"), "text/javascript", false).boxed());
 	app.at("/power.js").get(|_| resource(include_str!("../static/power.js"), "text/javascript", false).boxed());
 	app.at("/upstream-metrics.json").get(|_| {
@@ -416,6 +418,7 @@ async fn main() {
 	app.at("/settings/export-env").get(|r| settings::export_env(r).boxed());
 	app.at("/settings/import-json").post(|r| settings::import_json(r).boxed());
 	app.at("/settings/update").get(|r| settings::update(r).boxed());
+	app.at("/settings/clear-history").post(|r| settings::clear_history(r).boxed());
 
 	// --- redlib-extended: Auth, voting, REST API ---
 

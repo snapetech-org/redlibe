@@ -32,7 +32,7 @@
 		<meta id="video_quality" name="redlib-video-quality" content="{{ prefs.video_quality }}">
 		{% endblock %}
 		</head>
-	<body data-account="{{ prefs.username }}" data-offline="{{ prefs.enable_offline }}" class="
+	<body data-account="{{ prefs.username }}" data-offline="{{ prefs.enable_offline }}" data-history="{{ prefs.history }}" class="
 		{% if prefs.layout != "" %}{{ prefs.layout }}{% endif %}
 		{% if prefs.wide == "on" %} wide{% endif %}
 		{% if prefs.theme != "system" %} {{ prefs.theme }}{% endif %}
@@ -117,6 +117,7 @@
 		{% endblock %}
 		<script src="/actions.js"></script>
 		<script src="/library.js"></script>
+		<script src="/device.js"></script>
 		<script src="/power.js"></script>
 		{% block scripts %}{% endblock %}
 	</body>

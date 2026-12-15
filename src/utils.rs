@@ -756,6 +756,8 @@ pub struct Preferences {
 	#[revision(start = 1)]
 	#[serde(default)]
 	pub enable_offline: String,
+	#[serde(skip)]
+	pub history: String,
 	/// When "on", use subreddit key_color as accent on subreddit pages.
 	#[revision(start = 1)]
 	#[serde(default)]
@@ -847,6 +849,7 @@ impl Preferences {
 			font_size: setting(req, "font_size"),
 			show_only_media: setting(req, "show_only_media"),
 			enable_offline: setting(req, "enable_offline"),
+			history: setting(req, "history"),
 			use_subreddit_theme: setting_or_default(req, "use_subreddit_theme", "on".to_string()),
 			low_data: setting(req, "low_data"),
 		}
@@ -1764,7 +1767,7 @@ pub fn redirect(path: &str) -> Response<Body> {
 pub async fn error(req: Request<Body>, msg: &str) -> Result<Response<Body>, String> {
 	error!("Error page rendered: {}", msg.split('|').next().unwrap_or_default());
 	let url = req.uri().to_string();
-	let is_upstream_failure = msg.contains("Failed to parse page JSON data")
+	let is_upstream_failure = msg.contains("unavailable") || msg.contains("Reddit returned") || msg.contains("Failed to parse page JSON data")
 		|| msg.contains("Couldn't send request to Reddit")
 		|| msg.contains("Reddit rate limit exceeded")
 		|| msg.contains("temporarily failing repeatedly")

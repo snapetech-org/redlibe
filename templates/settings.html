@@ -9,13 +9,17 @@
 
 {% block content %}
 <div id="settings">
+	<h1>You</h1>
+	<div class="home_modes">
+		{% if prefs.logged_in %}<a href="/user/{{ prefs.username }}">u/{{ prefs.username }}</a><a href="/inbox">Inbox</a>{% else %}<a href="/login">Sign in</a>{% endif %}
+		<a href="/saved">Saved</a><a href="/feeds">Manage feeds</a>
+		{% if crate::smart_feed::has_storage() %}<a href="/channels">Custom channels</a><a href="/mutes">Muted topics</a>{% endif %}
+	</div>
 	<div class="settings_search_wrap">
 		<label for="settings_search">Search settings:</label>
 		<input type="search" id="settings_search" placeholder="Filter by name..." autocomplete="off">
 	</div>
-	<p class="helper" style="margin: 0 0 12px;">
-		These are <strong>your browser preferences</strong> (saved in cookies). Instance admins set server defaults with environment variables, but your selections here override those defaults for this browser.
-	</p>
+	<p class="helper">These choices apply in this browser. Select Save changes to keep them.</p>
 	<form action="/settings" method="POST">
 		<div class="prefs">
 			<fieldset>
@@ -26,27 +30,21 @@
 						<select name="theme" id="theme">
 							{% call utils::options(prefs.theme, prefs.available_themes, "system") %}
 						</select>
-							<div class="theme_picker_meta">
-								<p class="helper theme_picker_hint">Preview themes and click to select.</p>
-							</div>
+						<div class="theme_defaults" hidden>
+							<button type="button" data-quick-theme="system">System</button>
+							<button type="button" data-quick-theme="light">Light</button>
+							<button type="button" data-quick-theme="dark">Dark</button>
+						</div>
+						<details id="more_themes"><summary>More themes</summary>
 							<div class="theme_picker_controls">
-								<div class="theme_view_toggle" role="tablist" aria-label="Theme list filter">
+								<div class="theme_view_toggle" role="group" aria-label="Theme list filter">
 									<button type="button" class="theme_view_btn selected" data-theme-view="all" aria-pressed="true">All</button>
 									<button type="button" class="theme_view_btn" data-theme-view="favorites" aria-pressed="false">Favorites</button>
 									<button type="button" class="theme_view_btn" data-theme-view="recent" aria-pressed="false">Recent</button>
 								</div>
 								<button type="button" id="theme_favorite_toggle" class="theme_favorite_toggle">Star selected</button>
 							</div>
-							<div class="theme_quicklists">
-								<div class="theme_quicklist" id="theme_favorites_quicklist" hidden>
-									<p class="theme_quicklist_title">Favorites</p>
-									<div class="theme_quicklist_items"></div>
-								</div>
-								<div class="theme_quicklist" id="theme_recent_quicklist" hidden>
-									<p class="theme_quicklist_title">Recent</p>
-									<div class="theme_quicklist_items"></div>
-								</div>
-							</div>
+							<p id="theme_empty" role="status" hidden>No themes here yet.</p>
 							<div class="theme_grid" id="theme_grid" role="list" aria-label="Theme previews">
 							{% for theme in prefs.available_themes %}
 							<button
@@ -73,12 +71,12 @@
 								<span class="theme_tile_label">{{ theme }}</span>
 							</button>
 							{% endfor %}
-						</div>
+						</div></details>
 					</div>
 				</div>
 			</fieldset>
 			<fieldset>
-				<legend>Interface</legend>
+				<legend>Text and layout</legend>
 				<div class="prefs-group">
 					<label for="layout">Layout:</label>
 					<select name="layout" id="layout">
@@ -103,10 +101,10 @@
 				</div>
 			</fieldset>
 			<fieldset>
-				<legend>Content</legend>
+				<legend>Posts and media</legend>
 				<div class="prefs-group">
 					<label for="post_sort" title="Applies only to subreddit feeds">Default subreddit post sort:</label>
-					<select name="post_sort">
+					<select name="post_sort" id="post_sort">
 						{% call utils::options(prefs.post_sort, ["hot", "new", "top", "rising", "controversial"], "hot")
 						%}
 					</select>
@@ -196,7 +194,7 @@
 				</div>
 			</fieldset>
 			<fieldset>
-				<legend>Interface</legend>
+				<legend>Navigation and privacy</legend>
 				<div class="prefs-group">
 					<label for="front_page">Front page:</label>
 					<select name="front_page" id="front_page">
@@ -206,12 +204,12 @@
 				<div class="prefs-group">
 					<label for="fixed_navbar">Keep navbar fixed</label>
 					<input type="hidden" value="off" name="fixed_navbar">
-					<input type="checkbox" name="fixed_navbar" {% if prefs.fixed_navbar=="on" %}checked{% endif %}>
+					<input type="checkbox" id="fixed_navbar" name="fixed_navbar" {% if prefs.fixed_navbar=="on" %}checked{% endif %}>
 				</div>
 				<div class="prefs-group">
 					<label for="hide_sidebar_and_summary">Hide the summary and sidebar</label>
 					<input type="hidden" value="off" name="hide_sidebar_and_summary">
-					<input type="checkbox" name="hide_sidebar_and_summary" {% if prefs.hide_sidebar_and_summary=="on"
+					<input type="checkbox" id="hide_sidebar_and_summary" name="hide_sidebar_and_summary" {% if prefs.hide_sidebar_and_summary=="on"
 						%}checked{% endif %}>
 				</div>
 				<div class="prefs-group">
@@ -224,11 +222,16 @@
 					<label for="disable_visit_reddit_confirmation">Do not confirm before visiting content on
 						Reddit</label>
 					<input type="hidden" value="off" name="disable_visit_reddit_confirmation">
-					<input type="checkbox" name="disable_visit_reddit_confirmation" {% if
+					<input type="checkbox" id="disable_visit_reddit_confirmation" name="disable_visit_reddit_confirmation" {% if
 						prefs.disable_visit_reddit_confirmation=="on" %}checked{% endif %}>
 				</div>
 				<div class="prefs-group">
-					<label for="enable_offline" title="Cache CSS, JS, and images so pages load from cache when offline or slow">Enable offline caching</label>
+					<label for="history">Remember reading activity in this browser</label>
+					<input type="hidden" value="off" name="history">
+					<input type="checkbox" id="history" name="history" {% if prefs.history != "off" %}checked{% endif %}>
+				</div>
+				<div class="prefs-group">
+					<label for="enable_offline">Open guest bookmarks offline</label>
 					<input type="hidden" value="off" name="enable_offline">
 					<input type="checkbox" name="enable_offline" id="enable_offline" {% if prefs.enable_offline=="on" %}checked{% endif %}>
 				</div>
@@ -252,7 +255,12 @@
 					<input type="text" name="filter_domains" id="filter_domains" value="{{ prefs.filter_domains }}" placeholder="twitter.com, youtube.com">
 				</div>
 			</fieldset>
-			<input id="save" type="submit" value="Save">
+			<div id="device_tools">
+				<button type="button" id="install-app">Install Redlibe</button>
+				<button type="button" id="clear_activity">Clear reading history</button>
+				<p id="device_status" role="status"></p>
+			</div>
+			<input id="save" type="submit" value="Save changes">
 		</div>
 	</form>
 	<div class="prefs" id="settings_subs">
@@ -286,6 +294,7 @@
 	</div>
 	{% endif %}
 
+	<details id="settings_backup"><summary>Profiles, export and restore</summary>
 	<div id="settings_note">
 		{% match prefs.to_urlencoded() %}
 		{% when Ok with (encoded_prefs) %}
@@ -331,7 +340,8 @@
 			</form>
 		</div>
 	</div>
+</details>
 </div>
-<script src="/settings.js"></script>
+<script src="/settings.js" defer></script>
 
 {% endblock %}

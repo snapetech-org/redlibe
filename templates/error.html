@@ -1,41 +1,19 @@
 {% extends "base.html" %}
-{% block title %}Error: {{ msg }}{% endblock %}
-{% block sortstyle %}{% endblock %}
+{% block title %}Page unavailable · Redlibe{% endblock %}
 {% block content %}
-<div id="error">
-	<h1>{{ msg }}</h1>
-	{% if msg.contains("Failed to parse page JSON data") || msg.contains("Reddit rate limit exceeded") || msg.contains("temporarily failing repeatedly") || msg.contains("Couldn't send request to Reddit") %}
-	<div class="helper" style="margin: 0 auto 16px; max-width: 760px; text-align: left;">
-		<strong>Reddit is blocking or failing this request right now.</strong>
-		<p style="margin: 8px 0 0;">What you can do:</p>
-		<ul style="margin: 8px 0 0 20px;">
-			<li>Try again in 15-30 seconds (temporary block/rate limit).</li>
-			<li><a href="/login">Log in</a> so requests use your account token instead of shared anonymous access.</li>
-			<li>Open a specific subreddit/post URL instead of the homepage if only popular/all is failing.</li>
-		</ul>
-		<div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:10px;">
-			<a href="{{ url }}">Retry this page</a>
-			<a href="/r/popular/new">Try /r/popular/new</a>
-			<a href="/r/all/new">Try /r/all/new</a>
-			<a href="https://www.reddit.com{{ url }}" rel="nofollow">Open original on Reddit</a>
-		</div>
-	</div>
-	{% endif %}
-	<h3><a href="https://www.redditstatus.com/">Reddit Status</a></h3>
-	<br />
-	<h3 id="update-status"></h3>
-	<br />
-	<h3 id="update-status"><a id="random-instance"></a></h3>
-	<br>
-	<div id="git_commit" data-value="{{ crate::instance_info::INSTANCE_INFO.git_commit }}"></div>
-	<script src="/check_update.js"></script>
-	
-	<h3>Expected something to work? <a
-			href="https://github.com/redlib-org/redlib/issues/new?assignees=&labels=bug&projects=&template=bug_report.md&title=%F0%9F%90%9B+Bug+Report%3A+{{ msg }}">Report
-			an issue</a></h3>
-	<br />
-	<p id="error-446">If you're getting a "Failed to parse page JSON data" error, please check <a href="https://github.com/redlib-org/redlib/issues/446" target="_blank">#446</a>. When Reddit returns <strong>403 Forbidden</strong> or blocks anonymous requests, <a href="/login">log in</a> (SSH session import or Reddit OAuth)—requests will use your account token and usually work.</p>
-	<br />
-	<h3>Head back <a href="/">home</a>?</h3>
-</div>
+<section class="welcome" id="error">
+	{% if msg.contains("private community") || msg.contains("banned") || msg.contains("404") %}
+	<h1>This community is unavailable</h1>
+	<p>It may be private, removed or no longer available.</p>
+	{% else if msg.contains("rate limit") || msg.contains("429") %}
+	<h1>Reddit is busy</h1>
+	<p>Wait a minute before retrying. Your device bookmarks are still available.</p>
+	{% else if msg.contains("401") || msg.contains("unauthorized") || msg.contains("expired") %}
+	<h1>Sign in again</h1><p>Reddit needs to confirm your account.</p><a href="/login">Sign in</a>
+	{% else %}<h1>We couldn’t open this page</h1>
+	<p>Check the address or try again in a moment.</p>{% endif %}
+	<div class="home_modes"><a href="{{ url }}">Try again</a><a href="/saved">Open Saved</a><a href="/explore">Explore</a></div>
+	<details><summary>Details</summary><p>{{ msg }}</p>
+	<a href="https://github.com/snapetech-org/redlibe/issues/new">Report a problem</a></details>
+</section>
 {% endblock %}

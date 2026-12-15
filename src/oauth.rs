@@ -3,7 +3,7 @@ use std::{collections::HashMap, sync::atomic::Ordering, time::Duration};
 use crate::client::{CLIENT, OAUTH_CLIENT, OAUTH_IS_ROLLING_OVER, OAUTH_RATELIMIT_REMAINING};
 use base64::{engine::general_purpose, Engine as _};
 use hyper::{client, Body, Method, Request};
-use log::{error, info, trace, warn};
+use log::{info, trace, warn};
 use serde_json::json;
 use tegen::tegen::TextGenerator;
 use tokio::time::{error::Elapsed, timeout};
@@ -32,6 +32,7 @@ trait OauthBackend: Send + Sync {
 // OAuth backend implementations
 #[derive(Debug, Clone)]
 pub(crate) enum OauthBackendImpl {
+	Registered,
 	MobileSpoof(MobileSpoofAuth),
 	GenericWeb(GenericWebAuth),
 }
@@ -39,6 +40,7 @@ pub(crate) enum OauthBackendImpl {
 impl OauthBackend for OauthBackendImpl {
 	async fn authenticate(&mut self) -> Result<OauthResponse, AuthError> {
 		match self {
+			OauthBackendImpl::Registered => registered_access().await,
 			OauthBackendImpl::MobileSpoof(backend) => backend.authenticate().await,
 			OauthBackendImpl::GenericWeb(backend) => backend.authenticate().await,
 		}
@@ -46,6 +48,7 @@ impl OauthBackend for OauthBackendImpl {
 
 	fn user_agent(&self) -> &str {
 		match self {
+			OauthBackendImpl::Registered => concat!("Redlibe/", env!("CARGO_PKG_VERSION")),
 			OauthBackendImpl::MobileSpoof(backend) => backend.user_agent(),
 			OauthBackendImpl::GenericWeb(backend) => backend.user_agent(),
 		}
@@ -53,13 +56,37 @@ impl OauthBackend for OauthBackendImpl {
 
 	fn get_headers(&self) -> HashMap<String, String> {
 		match self {
+			OauthBackendImpl::Registered => HashMap::from([("User-Agent".into(), crate::config::get_user_agent())]),
 			OauthBackendImpl::MobileSpoof(backend) => backend.get_headers(),
 			OauthBackendImpl::GenericWeb(backend) => backend.get_headers(),
 		}
 	}
 }
 
-// Spoofed client for Android devices
+/// App-only OAuth for operators with registered guest read access.
+async fn registered_access() -> Result<OauthResponse, AuthError> {
+	let config = &crate::config::CONFIG;
+	let unavailable = || AuthError::Field((serde_json::Value::Null, "registered access"));
+	let id = config.oauth_client_id.as_deref().filter(|v| !v.trim().is_empty()).ok_or_else(unavailable)?;
+	let secret = config.oauth_client_secret.as_deref().filter(|v| !v.trim().is_empty()).ok_or_else(unavailable)?;
+	let basic = general_purpose::STANDARD.encode(format!("{id}:{secret}"));
+	let request = Request::builder().method(Method::POST)
+		.uri("https://www.reddit.com/api/v1/access_token")
+		.header("Authorization", format!("Basic {basic}"))
+		.header("User-Agent", crate::config::get_user_agent())
+		.header("Content-Type", "application/x-www-form-urlencoded")
+		.body(Body::from("grant_type=client_credentials")).map_err(|_| unavailable())?;
+	let response = CLIENT.request(request).await?;
+	if !response.status().is_success() { return Err(unavailable()); }
+	let value: serde_json::Value = serde_json::from_slice(&hyper::body::to_bytes(response.into_body()).await?)?;
+	Ok(OauthResponse {
+		token: value["access_token"].as_str().filter(|v| !v.is_empty()).ok_or_else(unavailable)?.into(),
+		expires_in: value["expires_in"].as_u64().unwrap_or(3600),
+		additional_headers: HashMap::new(),
+	})
+}
+
+
 #[derive(Debug, Clone)]
 pub struct Oauth {
 	pub(crate) headers_map: HashMap<String, String>,
@@ -80,49 +107,22 @@ impl Oauth {
 			};
 		}
 
-		// Prefer GenericWebAuth first; MobileSpoof has been more brittle when Reddit
-		// changes Android client validation. Fall back to MobileSpoof if needed.
-		let mut failure_count = 0;
-		let mut backend = OauthBackendImpl::GenericWeb(GenericWebAuth::new());
-
-		loop {
-			let attempt = Self::new_with_timeout_with_backend(backend.clone()).await;
-			match attempt {
-				Ok(Ok(oauth)) => {
-					info!("[✅] Successfully created OAuth client");
-					return oauth;
-				}
-				Ok(Err(e)) => {
-					error!(
-						"[⛔] Failed to create OAuth client: {}. Retrying in 5 seconds...",
-						match e {
-							AuthError::Hyper(error) => error.to_string(),
-							AuthError::SerdeDeserialize(error) => error.to_string(),
-							AuthError::Field((value, error)) => format!("{error}\n{value}"),
-						}
-					);
-				}
-				Err(_) => {
-					error!("[⛔] Failed to create OAuth client before timeout. Retrying in 5 seconds...");
-				}
+		// A configured provider must never silently change its authentication method.
+		if crate::config::CONFIG.oauth_client_id.is_some() || std::env::var("REDLIB_REQUIRE_REGISTERED_ACCESS").as_deref() == Ok("on") {
+			let backend = OauthBackendImpl::Registered;
+			if let Ok(Ok(client)) = Self::new_with_timeout_with_backend(backend.clone()).await {
+				return client;
 			}
-
-			failure_count += 1;
-
-			// Switch to MobileSpoof after 5 failures with GenericWeb
-			if matches!(backend, OauthBackendImpl::GenericWeb(_)) && failure_count >= 5 {
-				warn!("[🔄] GenericWebAuth failed 5 times. Falling back to MobileSpoofAuth...");
-				backend = OauthBackendImpl::MobileSpoof(MobileSpoofAuth::new());
-			}
-
-			// Crash after 10 total failures
-			if failure_count >= 10 {
-				error!("[⛔] Failed to create OAuth client (mobile + generic)");
-				std::process::exit(1);
-			}
-
-			tokio::time::sleep(OAUTH_TIMEOUT).await;
+			warn!("Registered feed access is unavailable. Saved and Settings remain available.");
+			return Self { backend, headers_map: HashMap::new(), expires_in: 180 };
 		}
+		// Existing deployments without a registration retain their current read backend.
+		let backend = OauthBackendImpl::GenericWeb(GenericWebAuth::new());
+		if let Ok(Ok(client)) = Self::new_with_timeout_with_backend(backend.clone()).await {
+			return client;
+		}
+		warn!("Feed access is unavailable. Retrying in one minute.");
+		Self { backend, headers_map: HashMap::new(), expires_in: 180 }
 	}
 
 	async fn new_with_timeout_with_backend(mut backend: OauthBackendImpl) -> Result<Result<Self, AuthError>, Elapsed> {
@@ -174,7 +174,8 @@ pub async fn token_daemon() {
 		let expires_in = { OAUTH_CLIENT.load_full().expires_in };
 
 		// sleep for the expiry time minus 2 minutes
-		let duration = Duration::from_secs(expires_in - 120);
+		if expires_in == u64::MAX { return; }
+		let duration = Duration::from_secs(expires_in.saturating_sub(120).max(30));
 
 		info!("[⏳] Waiting for {duration:?} seconds before refreshing OAuth token...");
 
@@ -252,14 +253,12 @@ impl OauthBackend for MobileSpoofAuth {
 		// Build request
 		let request = builder.body(body).unwrap();
 
-		trace!("Sending token request...\n\n{request:?}");
 
 		// Send request
 		let client: &std::sync::LazyLock<client::Client<_, Body>> = &CLIENT;
 		let resp = client.request(request).await?;
 
 		trace!("Received response with status {} and length {:?}", resp.status(), resp.headers().get("content-length"));
-		trace!("OAuth headers: {:#?}", resp.headers());
 
 		// Parse headers - loid header _should_ be saved sent on subsequent token refreshes.
 		// Technically it's not needed, but it's easy for Reddit API to check for this.
@@ -296,7 +295,6 @@ impl OauthBackend for MobileSpoofAuth {
 			.as_u64()
 			.ok_or_else(|| AuthError::Field((json.clone(), "expires_in: as_u64")))?;
 
-		info!("[✅] Success - Retrieved token \"{}...\", expires in {}", &token[..32], expires_in);
 
 		Ok(OauthResponse {
 			token,
@@ -369,14 +367,12 @@ impl OauthBackend for GenericWebAuth {
 		// Build request
 		let request = builder.body(body).unwrap();
 
-		trace!("Sending GenericWebAuth token request...\n\n{request:?}");
 
 		// Send request
 		let client: &std::sync::LazyLock<client::Client<_, Body>> = &CLIENT;
 		let resp = client.request(request).await?;
 
 		trace!("Received response with status {} and length {:?}", resp.status(), resp.headers().get("content-length"));
-		trace!("GenericWebAuth headers: {:#?}", resp.headers());
 
 		// Parse headers - loid header _should_ be saved sent on subsequent token refreshes.
 		// Technically it's not needed, but it's easy for Reddit API to check for this.
@@ -413,11 +409,7 @@ impl OauthBackend for GenericWebAuth {
 			.as_u64()
 			.ok_or_else(|| AuthError::Field((json.clone(), "expires_in: as_u64")))?;
 
-		info!(
-			"[✅] GenericWebAuth success - Retrieved token \"{}...\", expires in {}",
-			&token[..32.min(token.len())],
-			expires_in
-		);
+		info!("Guest access ready for {expires_in} seconds");
 
 		// Insert a few necessary headers
 		self.additional_headers.insert("Origin".to_owned(), "https://www.reddit.com".to_owned());

@@ -98,6 +98,7 @@ fn hashable_settings_signature(req: &Request<Body>) -> String {
 		"filters",
 		"custom_feeds",
 		"enable_offline",
+		"history",
 		"filter_keywords",
 		"filter_flairs",
 		"filter_domains",
@@ -113,7 +114,7 @@ fn hashable_settings_signature(req: &Request<Body>) -> String {
 }
 
 fn anon_listing_render_cache_key(req: &Request<Body>) -> Option<String> {
-	if AuthContext::from_request(req).is_authenticated() {
+	if req.headers().contains_key("cookie") || AuthContext::from_request(req).is_authenticated() {
 		return None;
 	}
 	let path_and_query = req.uri().path_and_query()?.as_str().to_string();

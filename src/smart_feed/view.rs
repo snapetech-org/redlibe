@@ -380,7 +380,7 @@ pub async fn view(req: Request<Body>) -> Result<Response<Body>, String> {
 	let items: Vec<FeedItem> = scored.into_iter().map(|(fi, _)| fi).collect();
 
 	// Batch "seen" update + update last visit timestamp
-	if let (Some(ref key), true) = (user_key.clone(), local_state_enabled()) {
+	if let (Some(ref key), true) = (user_key.clone(), local_state_enabled() && prefs.history != "off") {
 		if let State::Sqlite(store) = &*STATE {
 			let ids: Vec<String> = items.iter().map(|i| i.post.id.clone()).collect();
 			let _ = store.upsert_seen(key, &ids, now).await;

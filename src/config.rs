@@ -26,6 +26,9 @@ pub static RUNTIME_USER_AGENT: LazyLock<ArcSwap<String>> = LazyLock::new(|| ArcS
 /// 2. `REDLIB_USER_AGENT` env/config
 /// 3. `DEFAULT_USER_AGENT`
 pub fn get_user_agent() -> String {
+	if CONFIG.oauth_client_id.is_some() {
+		return CONFIG.user_agent.clone().unwrap_or_else(|| concat!("Redlibe/", env!("CARGO_PKG_VERSION"), " (+https://github.com/snapetech-org/redlibe)").to_owned());
+	}
 	let runtime = RUNTIME_USER_AGENT.load();
 	if !runtime.is_empty() {
 		return (**runtime).clone();

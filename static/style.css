@@ -5026,3 +5026,80 @@ nav.app_nav .feed_unsub_btn { min-height: 44px; min-width: 36px; opacity: 1; }
 	#main-content .comment .replies { margin-right: 0; padding-right: 0; }
 	#main-content input, #main-content textarea, #main-content select { max-width: 100%; box-sizing: border-box; }
 }
+
+/* System colours. Explicit themes still take precedence. */
+:root, body.light {
+	--accent: #b02343; --background: #f4f5f8; --foreground: #f9fafc; --outside: #fff;
+	--text: #192332; --muted: #596678; --visited: #586478; --post: #fff;
+	--highlighted: #eceff4; --panel-border: 1px solid #dde1e9; --shadow: 0 1px 3px #19233210;
+}
+@media (prefers-color-scheme: dark) {
+	:root {
+		--accent: #ff879f; --background: #101319; --foreground: #202732; --outside: #191e27;
+		--text: #f0f3fa; --muted: #a9b4c4; --visited: #b2bfd4; --post: #191e27;
+		--highlighted: #2b3340; --panel-border: 1px solid #343b49; --shadow: 0 1px 3px #0002;
+	}
+}
+html body.dark { --accent: #ff879f; --text: #f0f3fa; --muted: #a9b4c4; }
+#main-content #column_one > #sort, #main-content #column_one > .post.highlighted { margin-top: .5rem; }
+#main-content #column_one > .home_intro { margin-bottom: 0; padding-bottom: 0; }
+#main-content #column_one > .home_intro h1 { font-size: 1.45rem; letter-spacing: -.025em; }
+#main-content #posts .post, #main-content .post.highlighted, #feed_items .feed_item {
+	border: var(--panel-border); box-shadow: var(--shadow); border-radius: .9rem;
+}
+#main-content #posts .post:hover { border-color: var(--muted); }
+#main-content .post_local_tools button { font-size: .87rem; padding-inline: .8rem; border-radius: .7rem; }
+#main-content .post .post_title { line-height: 1.35; font-size: 1.09rem; }
+#main-content .post .post_header, #main-content .post .post_header .created { color: var(--muted); }
+#main-content .post .post_body { font-size: 1rem; line-height: 1.58; }
+#main-content .post .post_preview { font-size: .92rem; background: none; }
+#main-content .post .post_footer { margin-block: .4rem .15rem; }
+#main-content .post .post_footer a { min-height: 30px; display: inline-flex; align-items: center; }
+#main-content .comment_body { line-height: 1.6; font-size: 1rem; }
+body.font_large #main-content :is(.post_body, .post_title, .comment_body, .feed_item_title, .post_header) { font-size: 1.22rem; }
+body.font_small #main-content :is(.post_body, .comment_body) { font-size: .92rem; }
+body.compact #main-content #posts .post .post_title { font-size: .97rem; }
+nav.app_nav #searchbox { display:flex; align-items: stretch; flex-flow: row nowrap; }
+nav.app_nav #searchbox #search { flex: 1; min-width: 0; width: auto; font: inherit; font-size: .95rem; }
+nav.app_nav #searchbox .submit { width: 44px; flex: 0 0 44px; min-height: 44px; }
+nav.app_nav #searchbox #inside { white-space: normal; max-width: 42%; padding-inline: .4rem; }
+nav.app_nav #searchbox #inside label { overflow-wrap: anywhere; font-size: .81rem; }
+nav.app_nav #searchbox #inside input { width: auto; }
+nav.app_nav #add_feed_btn { padding-inline: .4rem; min-width: 0; border-radius: .6rem; }
+nav.app_nav #add_feed_panel { box-sizing: border-box; margin: 0; padding: .35rem; width: 100%; }
+nav.app_nav #feed_list .feed_sub_row a { min-width: 0; overflow-wrap: anywhere; }
+#library .source_tabs { margin-block: .5rem 1rem; }
+#settings { max-width: min(48rem,100%); min-width: 0; }
+#settings h1 { font-size: 1.7rem; letter-spacing: -.02em; }
+#settings .prefs fieldset { min-width: 0; }
+#settings .prefs > details { border-top: var(--panel-border); }
+#settings .settings_section > summary, #settings_backup > summary, #more_themes > summary {
+	cursor: pointer; min-height: 44px; padding: .8rem .5rem; box-sizing: border-box; font-size: 1rem; font-weight: 600;
+}
+#settings .settings_section legend { position: absolute; clip-path: inset(50%); }
+#settings .theme_defaults, #device_tools { display: flex; flex-wrap: wrap; gap: .4rem; padding-block: .5rem; }
+.theme_defaults button, #device_tools button, #settings .theme_picker_controls button, #clear_offline_cache_btn, .feed_item button {
+	border: var(--panel-border); background: var(--highlighted); min-height: 44px; padding: .5rem .7rem; border-radius: .6rem; cursor: pointer;
+}
+#settings .theme_defaults [aria-pressed=true] { background: var(--text); color: var(--background); }
+#settings #save { width: 100%; min-height: 46px; background: var(--text); color: var(--background); border-radius: .65rem; }
+#settings #device_status { width: 100%; padding: .2rem; }
+#settings .theme_picker { min-width: 0; }
+#settings .theme_picker_controls { flex-wrap: wrap; }
+#settings #theme_grid { max-height: 23rem; overflow: auto; }
+#settings .prefs-group, #settings input, #settings fieldset { min-width: 0; box-sizing: border-box; }
+#reader_header, #feed_items, .since-visit { width: min(100% - 1.5rem, 49rem); margin-inline: auto; box-sizing: border-box; }
+#feed_items .new_since_visit { border-inline-start: 4px solid var(--accent); }
+#reader_header #feed_search { min-height: 44px; }
+#reader_header .home_modes, #feed_items .feed_actions { gap: .4rem; flex-wrap: wrap; }
+#feed_items .feed_item .post_local_tools { display:flex; justify-content: flex-start; gap: .5rem; margin-top: .5rem; }
+#feed_items .feed_item_title { line-height: 1.35; font-weight: 600; }
+#main-content .feed_explanation summary, #main-content .reader_more summary { color: var(--muted); min-height: 44px; align-items: center; box-sizing: border-box; }
+@media(max-width:800px) {
+	nav.app_nav #searchbox #search { font-size: 1rem; }
+	#main-content #column_one > .post.highlighted { margin-top: .8rem !important; }
+	#main-content #column_one > #sort { margin-top: .7rem !important; }
+	#reader_header { padding: .5rem 0; }
+	#feed_items .feed_item { margin-bottom: .75rem; padding: 1rem; }
+	#settings .theme_defaults button, #settings .theme_picker_controls button { font-size: .9rem; padding: .35rem; }
+}

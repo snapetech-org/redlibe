@@ -219,7 +219,7 @@ pub async fn action_open(req: Request<Body>) -> Result<Response<Body>, String> {
 	let dest = crate::vote::safe_return_to(&dest);
 
 	// Mark read if local state enabled and user has a session
-	if local_state_enabled() && !post_id.is_empty() {
+	if local_state_enabled() && crate::utils::setting(&req, "history") != "off" && !post_id.is_empty() {
 		let mut fake_res = Response::new(Body::empty());
 		if let Some(user_key) = ensure_sid(&req, &mut fake_res) {
 			if let State::Sqlite(store) = &*STATE {
