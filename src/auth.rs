@@ -476,6 +476,10 @@ pub fn validate_csrf_token(auth: &AuthContext, submitted: &str) -> Result<(), St
 
 // ----- OAuth routes -----
 
+fn has_required_scopes(grant: &str) -> bool {
+	OAUTH_SCOPES.split_ascii_whitespace().all(|required| grant.split_ascii_whitespace().any(|scope| scope == required || scope == "*"))
+}
+
 pub fn oauth_available() -> bool {
 	[&CONFIG.oauth_client_id, &CONFIG.oauth_client_secret, &CONFIG.oauth_redirect_uri]
 		.iter()
@@ -568,6 +572,9 @@ pub async fn oauth_callback(req: Request<Body>) -> Result<Response<Body>, String
 	let Ok(tokens) = exchange_code(&client_id, &client_secret, code, &redirect_uri).await else {
 		return Ok(login_response(&req, Some("Reddit couldn’t complete sign-in. Try again or continue reading."), back));
 	};
+	if !has_required_scopes(&tokens.scope) {
+		return Ok(login_response(&req, Some("Reddit did not grant all requested permissions. Continue as a guest or try again."), back));
+	}
 	let Ok(username) = fetch_username(&tokens.access_token).await else {
 		return Ok(login_response(&req, Some("Reddit couldn’t confirm the account. Try again."), back));
 	};
@@ -587,6 +594,8 @@ pub async fn oauth_callback(req: Request<Body>) -> Result<Response<Body>, String
 	if let Err(message) = persist_vault(&mut response, &vault) {
 		return Ok(login_response(&req, Some(&message), back));
 	}
+	crate::settings::expire_activity(&req, &mut response);
+	response.remove_cookie("rl_csrf".into());
 	activate(&mut response, &session.username);
 	let subscriptions = client::fetch_subscribed_subreddits(&AuthContext::UserSession(session)).await.unwrap_or_default();
 	store_subscriptions(&req, &mut response, &subscriptions);
@@ -631,6 +640,8 @@ pub async fn account_action(mut req: Request<Body>) -> Result<Response<Body>, St
 	};
 	activate(&mut res, next.unwrap_or_default());
 	if next != Some(current) {
+		crate::settings::expire_activity(&req, &mut res);
+		res.remove_cookie("rl_csrf".into());
 		let names = if let Some(session) = next.and_then(|name| vault.get(name)) {
 			client::fetch_subscribed_subreddits(&AuthContext::UserSession(session.clone())).await.unwrap_or_default()
 		} else {
@@ -645,6 +656,8 @@ pub async fn account_action(mut req: Request<Body>) -> Result<Response<Body>, St
 
 #[derive(Debug, Deserialize)]
 struct TokenResponse {
+	#[serde(default)]
+	scope: String,
 	access_token: String,
 	refresh_token: String,
 	expires_in: u64,
@@ -741,6 +754,14 @@ pub async fn refresh_access_token(refresh_token: &str) -> Result<(String, i64), 
 #[cfg(test)]
 mod account_tests {
 	use super::*;
+	#[test]
+	fn incomplete_grants_are_not_active_sessions() {
+		assert!(has_required_scopes(OAUTH_SCOPES));
+		assert!(!has_required_scopes(&OAUTH_SCOPES.replace(" edit", "")));
+		assert!(!has_required_scopes(&OAUTH_SCOPES.replace(" subscribe", "")));
+		assert!(!has_required_scopes(""));
+	}
+
 	fn account(name: &str) -> SessionData {
 		SessionData {
 			username: name.into(),

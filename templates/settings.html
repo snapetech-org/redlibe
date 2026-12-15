@@ -272,6 +272,7 @@
 			format!("r/{}", sub) -%}{% endif -%}
 			<a href="/{{ feed }}">{{ feed }}</a>
 			<form action="/r/{{ sub }}/unsubscribe/?redirect=settings" method="POST">
+				<input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">
 				<button class="unsubscribe">Unsubscribe</button>
 			</form>
 		</div>

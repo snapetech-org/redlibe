@@ -75,6 +75,7 @@
 
 			{% if sub.name.contains("+") %}
 				<form action="/r/{{ sub.name }}/subscribe?redirect={{ redirect_url }}" method="POST">
+					<input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">
 					<button id="multisub" class="subscribe" title="Subscribe to each sub in this multireddit">Subscribe to Multireddit</button>
 				</form>
 			{% endif %}

@@ -395,7 +395,8 @@
 			trigger.disabled = true;
 			try {
 				const path = "/r/" + encodeURIComponent(sub) + (on ? "/subscribe" : "/unsubscribe");
-				const response = await fetch(path, {method:"POST", headers:{"X-Redlibe-Action":"1"}, redirect:"error"});
+				const response = await fetch(path, {method:"POST", headers:{"X-Redlibe-Action":"1"}, redirect:"error",
+					body:new URLSearchParams({csrf_token:document.querySelector("#logout_form input[name=csrf_token]")?.value || ""})});
 				if (response.status !== 204) throw new Error();
 				const label = joined ? (on ? "Joined on Reddit" : "Join on Reddit") : (on ? "Following" : "Follow");
 				document.querySelectorAll(".follow_form").forEach(form => {

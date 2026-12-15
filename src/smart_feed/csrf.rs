@@ -22,7 +22,7 @@ pub fn ensure_csrf_cookie(req: &Request<Body>, res: &mut Response<Body>) -> Stri
 	let cookie = Cookie::build((CSRF_COOKIE, token.clone()))
 		.path("/")
 		.http_only(true)
-		.secure(true)
+		.secure(crate::auth::secure_cookies())
 		.same_site(cookie::SameSite::Lax)
 		.max_age(cookie::time::Duration::days(90))
 		.build();

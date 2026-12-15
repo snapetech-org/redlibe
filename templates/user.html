@@ -138,6 +138,7 @@ body %}
                         action="/r/{{ name }}/unsubscribe?redirect={{ redirect_url }}"
                         method="POST"
                     >
+                        <input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">
                         <button class="unsubscribe">Unfollow</button>
                     </form>
                     {% else %}
@@ -145,6 +146,7 @@ body %}
                         action="/r/{{ name }}/subscribe?redirect={{ redirect_url }}"
                         method="POST"
                     >
+                        <input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">
                         <button class="subscribe">Follow</button>
                     </form>
                     {% endif %}

@@ -383,11 +383,15 @@ pub async fn import_json(req: Request<Body>) -> Result<Response<Body>, String> {
 /// Clear only local activity cookies. The settings and subscriptions survive.
 pub async fn clear_history(req: Request<Body>) -> Result<Response<Body>, String> {
 	let mut res = Response::builder().status(204).body(Body::empty()).unwrap_or_default();
+	expire_activity(&req, &mut res);
+	Ok(res)
+}
+
+pub(crate) fn expire_activity(req: &Request<Body>, res: &mut Response<Body>) {
 	for cookie in req.cookies() {
 		let key = cookie.name();
 		if key == "recent_searches" || key == "collapsed_comment_ids" || key.strip_prefix("read_ids").is_some_and(|n| n.chars().all(|c| c.is_ascii_digit())) {
 			res.remove_cookie(key.to_owned());
 		}
 	}
-	Ok(res)
 }

@@ -342,7 +342,7 @@ impl Server {
 			async move {
 				Ok::<_, String>(service_fn(move |req: Request<Body>| {
 					let req_headers = req.headers().clone();
-					let def_headers = default_headers.clone();
+					let mut def_headers = default_headers.clone();
 
 					if !req.method().is_safe() && !accepts_browser_write(&req) {
 						return new_boilerplate(def_headers, req_headers, 403, Body::from("Cross-origin request forbidden")).boxed();
@@ -402,6 +402,15 @@ impl Server {
 					match router.recognize(&format!("/{}{}", method.as_str(), path)) {
 						// If a route was configured for this path
 						Ok(found) => {
+							// Permit only the sign-in form to follow the OAuth redirect to Reddit.
+							if matches!(path.as_str(), "/login" | "/login/reddit" | "/auth/callback") {
+								if let Some(csp) = def_headers.get(header::CONTENT_SECURITY_POLICY).and_then(|v| v.to_str().ok()) {
+									let value = csp.replace("form-action 'self';", "form-action 'self' https://www.reddit.com/api/v1/authorize;");
+									if let Ok(header) = header::HeaderValue::from_str(&value) {
+										def_headers.insert(header::CONTENT_SECURITY_POLICY, header);
+									}
+								}
+							}
 							let mut parammed = req;
 							parammed.set_params(found.params().clone());
 

@@ -10,8 +10,8 @@ use std::sync::LazyLock;
 use futures_lite::FutureExt;
 use hyper::Uri;
 use hyper::{header::HeaderValue, Body, Request, Response};
-use log::{info, warn};
-use redlib::client::{canonical_path, proxy, rate_limit_check, upstream_diagnostics_snapshot, upstream_metrics_snapshot_json, upstream_prometheus_metrics, CLIENT};
+use log::info;
+use redlib::client::{canonical_path, proxy, upstream_diagnostics_snapshot, upstream_metrics_snapshot_json, upstream_prometheus_metrics, CLIENT};
 use redlib::server::{self, RequestExt};
 use redlib::utils::{error, redirect, ThemeAssets};
 use redlib::{api, auth, comment, config, duplicates, edit, feeds, go, headers, inbox, instance_info, post, search, settings, smart_feed, submit, subreddit, user, vote};
@@ -244,20 +244,6 @@ async fn main() {
 		)
 		.get_matches();
 
-	match rate_limit_check().await {
-		Ok(()) => {
-			info!("[✅] Rate limit check passed");
-		}
-		Err(e) => {
-			let mut message = format!("Rate limit check failed: {e}");
-			message += "\nThis may cause issues with the rate limit.";
-			message += "\nPlease report this error with the above information.";
-			message += "\nhttps://github.com/redlib-org/redlib/issues/new?assignees=sigaloid&labels=bug&title=%F0%9F%90%9B+Bug+Report%3A+Rate+limit+mismatch";
-			warn!("{}", message);
-			eprintln!("{message}");
-		}
-	}
-
 	let address = matches.get_one::<String>("address").unwrap();
 	let port = matches.get_one::<String>("port").unwrap();
 	let hsts = matches.get_one("hsts").map(|m: &String| m.as_str());
@@ -273,7 +259,7 @@ async fn main() {
 		[address, ":", port].concat()
 	};
 
-	println!("Starting Redlib...");
+	println!("Starting Redlibe...");
 
 	// Begin constructing a server
 	let mut app = server::Server::new();
@@ -282,8 +268,7 @@ async fn main() {
 	// the timestamp so deploy date is accurate - in config case, we need to
 	// evaluate the configuration to avoid paying penalty at first request -
 	// in OAUTH case, optionally retrieve the token at startup to avoid paying
-	// the penalty at first request. Keep this lazy by default so SSH-session-only
-	// deployments can start even when Reddit's anonymous OAuth flow is unhealthy.
+	// the penalty at first request. Leave feeds lazy so local pages work during outages.
 
 	info!("Evaluating config.");
 	LazyLock::force(&config::CONFIG);
@@ -613,7 +598,7 @@ async fn main() {
 	// Default service in case no routes match
 	app.at("/*").get(|req| error(req, "Nothing here").boxed());
 
-	println!("Running Redlib v{} on {listener}!", env!("CARGO_PKG_VERSION"));
+	println!("Running Redlibe v{} on {listener}!", env!("CARGO_PKG_VERSION"));
 
 	let server = app.listen(&listener);
 
@@ -635,7 +620,7 @@ pub async fn proxy_commit_info() -> Result<Response<Body>, String> {
 
 #[cached(time = 600)]
 async fn fetch_commit_info() -> String {
-	let uri = Uri::from_str("https://github.com/redlib-org/redlib/commits/main.atom").expect("Invalid URI");
+	let uri = Uri::from_str("https://github.com/snapetech-org/redlibe/commits/main.atom").expect("Invalid URI");
 
 	let resp: Body = CLIENT.get(uri).await.expect("Failed to request GitHub").into_body();
 

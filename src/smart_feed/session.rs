@@ -20,7 +20,7 @@ pub fn ensure_sid(req: &Request<Body>, res: &mut Response<Body>) -> Option<Strin
 	let cookie = Cookie::build((name, sid.clone()))
 		.path("/")
 		.http_only(true)
-		.secure(true)
+		.secure(crate::auth::secure_cookies())
 		.same_site(cookie::SameSite::Lax)
 		.max_age(cookie::time::Duration::days(365))
 		.build();

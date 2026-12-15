@@ -404,6 +404,7 @@ fn chunk_read_ids(ids: &[String]) -> Vec<String> {
 
 /// POST /mark-read: body ids=t3_xxx,t3_yyy — merge with existing read_ids and set cookies.
 pub async fn mark_read(req: Request<Body>) -> Result<Response<Body>, String> {
+	if setting(&req, "history") == "off" { return Ok(Response::builder().status(204).body(Body::empty()).unwrap_or_default()); }
 	let existing = get_read_ids(&req);
 	let mut old_numbered_count = 1;
 	while req.cookie(&format!("read_ids{old_numbered_count}")).is_some() {
@@ -484,7 +485,7 @@ pub fn join_until_size_limit<T: std::fmt::Display>(vec: &[T]) -> Vec<std::string
 }
 
 // Sub, filter, unfilter, or unsub by setting subscription cookie using response "Set-Cookie" header
-pub async fn subscriptions_filters(req: Request<Body>) -> Result<Response<Body>, String> {
+pub async fn subscriptions_filters(mut req: Request<Body>) -> Result<Response<Body>, String> {
 	let sub = req.param("sub").unwrap_or_default();
 	let action = [req.uri().path().trim_end_matches('/').rsplit('/').next().unwrap_or_default().to_owned()];
 	if sub.split('+').any(|name| name.is_empty() || name.len() > 32 || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')) {
@@ -508,44 +509,27 @@ pub async fn subscriptions_filters(req: Request<Body>) -> Result<Response<Body>,
 	// When logged in, track subscribe/unsubscribe so we can sync to Reddit and refresh reddit_subscriptions cookie
 	let mut reddit_actions: Vec<(String, bool)> = vec![];
 
-	// Retrieve list of posts for these subreddits to extract display names
+	let following = action[0] == "subscribe";
+	if following || action[0] == "unsubscribe" {
+		let body = hyper::body::to_bytes(req.body_mut()).await.map_err(|e| e.to_string())?;
+		if body.len() > 16384 { return Err("Request too large".into()); }
+		let token = url::form_urlencoded::parse(&body).find(|(key,_)| key == "csrf_token").map(|(_,v)| v).unwrap_or_default();
+		if !auth.is_authenticated() && !token.is_empty() { return Err("Session expired".into()); }
+		crate::auth::validate_csrf_token(&auth, &token)?;
+	}
 
-	let posts = json(format!("/r/{sub}/hot.json?raw_json=1"), true).await;
-	let display_lookup: Vec<(String, &str)> = match &posts {
-		Ok(posts) => posts["data"]["children"]
-			.as_array()
-			.map(|list| {
-				list
-					.iter()
-					.map(|post| {
-						let display_name = post["data"]["subreddit"].as_str().unwrap_or_default();
-						(display_name.to_lowercase(), display_name)
-					})
-					.collect::<Vec<_>>()
-			})
-			.unwrap_or_default(),
-		Err(_) => vec![],
-	};
-
-	// Find each subreddit name (separated by '+') in sub parameter
-	for part in sub.split('+').filter(|x| x != &"") {
-		// Retrieve display name for the subreddit
+	for part in sub.split('+') {
+		// Only new follows need a lookup. A deleted community can always be removed locally.
 		let display;
-		let part = if part.starts_with("u_") {
-			part
-		} else if let Some(&(_, display)) = display_lookup.iter().find(|x| x.0 == part.to_lowercase()) {
-			// This is already known, doesn't require separate request
-			display
-		} else {
-			// This subreddit display name isn't known, retrieve it
-			let path: String = format!("/r/{part}/about.json?raw_json=1");
-			display = json(path, true).await;
-			match &display {
-				Ok(display) => display["data"]["display_name"].as_str(),
-				Err(_) => None,
-			}
-			.unwrap_or(part)
-		};
+		let part = if following && !part.starts_with("u_") {
+			let path = format!("/r/{part}/about.json?raw_json=1");
+			display = if auth.is_authenticated() {
+				crate::client::authed_json(path, true, &auth).await?.0
+			} else {
+				json(path, true).await?
+			};
+			display["data"]["display_name"].as_str().filter(|n| n.eq_ignore_ascii_case(part)).ok_or("Community unavailable")?
+		} else { part };
 
 		// Modify sub list based on action
 		if action.contains(&"subscribe".to_string()) && !sub_list.iter().any(|s| s.eq_ignore_ascii_case(part)) {
@@ -563,7 +547,6 @@ pub async fn subscriptions_filters(req: Request<Body>) -> Result<Response<Body>,
 		} else if action.contains(&"filter".to_string()) && !filters.contains(&part.to_owned()) {
 			// Add each sub name to the filtered list
 			filters.push(part.to_owned());
-			sub_list.retain(|s| s.to_lowercase() != part.to_lowercase());
 			// Reorder sub names alphabetically
 			filters.sort_by_key(|a| a.to_lowercase());
 			sub_list.sort_by_key(|a| a.to_lowercase());
