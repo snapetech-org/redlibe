@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: Build desktop bundles for an existing source tag
+        description: Build a tagged release or verify bundles from main
         type: choice
-        options: [build]
+        options: [build, verify]
         required: true
       runner_pool:
         description: Required hosted runner pool
@@ -16,9 +16,9 @@ on:
         options: [public]
         required: true
       release_tag:
-        description: Existing version tag on the default branch
+        description: Existing version tag on the default branch (build only)
         type: string
-        required: true
+        required: false
 
 permissions:
   contents: write
@@ -26,33 +26,45 @@ permissions:
 jobs:
   bundle:
     if: >-
-      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.action == 'build' && inputs.runner_pool == 'public' && inputs.release_tag != ''
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.runner_pool == 'public' && (inputs.action == 'verify' || (inputs.action == 'build' && inputs.release_tag != ''))
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: linux-x64
+            runner: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
             sidecar_ext: ""
+          - os: linux-arm64
+            runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            sidecar_ext: ""
           - os: windows-x64
+            runner: windows-2025
             target: x86_64-pc-windows-msvc
             sidecar_ext: ".exe"
+          - os: windows-arm64
+            runner: windows-11-arm
+            target: aarch64-pc-windows-msvc
+            sidecar_ext: ".exe"
           - os: macos-x64
+            runner: macos-15-intel
             target: x86_64-apple-darwin
             sidecar_ext: ""
           - os: macos-arm64
+            runner: macos-15
             target: aarch64-apple-darwin
             sidecar_ext: ""
-    runs-on: >-
-      ${{ matrix.os == 'linux-x64' && 'ubuntu-24.04' || matrix.os == 'windows-x64' && 'windows-2025' || matrix.os == 'macos-x64' && 'macos-15-intel' || matrix.os == 'macos-arm64' && 'macos-15' }}
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.release_tag }}
+          ref: ${{ inputs.action == 'verify' && github.sha || inputs.release_tag }}
           fetch-depth: 0
           persist-credentials: false
 
       - name: Verify release tag is on main
+        if: inputs.action == 'build'
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
         shell: bash
@@ -119,7 +131,13 @@ jobs:
           npm install --ignore-scripts --no-audit --no-fund
           npm run tauri -- icon ../../static/logo.png
 
+      - name: Verify unsigned Tauri bundle
+        if: inputs.action == 'verify'
+        working-directory: desktop/tauri
+        run: npm run tauri -- build --target ${{ matrix.target }}${{ matrix.os == 'windows-arm64' && ' --bundles nsis' || '' }}
+
       - name: Build Tauri bundle
+        if: inputs.action == 'build'
         uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -135,7 +153,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: desktop/tauri
-          args: --target ${{ matrix.target }}
+          args: --target ${{ matrix.target }}${{ matrix.os == 'windows-arm64' && ' --bundles nsis' || '' }}
           tagName: ${{ inputs.release_tag }}
           releaseName: "Redlibe Desktop ${{ inputs.release_tag }}"
           releaseDraft: true

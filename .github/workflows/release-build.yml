@@ -34,19 +34,30 @@ jobs:
       matrix:
         include:
           - os: linux-x64
+            runner: ubuntu-24.04
             artifact_suffix: linux-x86_64
             exe_suffix: ""
+          - os: linux-arm64
+            runner: ubuntu-24.04-arm
+            artifact_suffix: linux-aarch64
+            exe_suffix: ""
           - os: windows-x64
+            runner: windows-2025
             artifact_suffix: windows-x86_64
             exe_suffix: ".exe"
+          - os: windows-arm64
+            runner: windows-11-arm
+            artifact_suffix: windows-aarch64
+            exe_suffix: ".exe"
           - os: macos-x64
+            runner: macos-15-intel
             artifact_suffix: macos-x86_64
             exe_suffix: ""
           - os: macos-arm64
+            runner: macos-15
             artifact_suffix: macos-aarch64
             exe_suffix: ""
-    runs-on: >-
-      ${{ matrix.os == 'linux-x64' && 'ubuntu-24.04' || matrix.os == 'windows-x64' && 'windows-2025' || matrix.os == 'macos-x64' && 'macos-15-intel' || matrix.os == 'macos-arm64' && 'macos-15' }}
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

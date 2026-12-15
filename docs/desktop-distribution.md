@@ -18,7 +18,7 @@ The launcher never needs to inspect other browsers. Use an authorized deployment
 
 ## Packaging
 
-The source-tag release workflow builds the server and launcher. The manually dispatched desktop workflow prepares a matching sidecar, generates icons from the repository logo, aligns the package version with Cargo.toml and builds a draft bundle. Configured runner targets are Linux x86-64, Windows x86-64, Intel Mac and Apple silicon. This matrix records build intent. It is not proof of a successfully signed release.
+The source-tag release workflow builds the server and launcher. The manually dispatched desktop workflow prepares a matching sidecar, generates icons from the repository logo, aligns the package version with Cargo.toml and builds a draft bundle. Configured runner targets are Linux and Windows on x86-64 and ARM64, Intel Mac, and Apple silicon. The Windows ARM64 Tauri installer uses NSIS. This matrix records build intent. It is not proof of a successfully signed release.
 
 Before distributing a version, verify the [signing configuration](ci-signing-secrets.md), package identity, notarization where applicable, clean installation, launch without a terminal, update from a previous version and removal. Confirm the previous library still opens after restart. Check a second launch, occupied port, closed application, failed sidecar, offline startup and provider outage. Confirm no background server survives closing a packaged window. Test each architecture independently.
 

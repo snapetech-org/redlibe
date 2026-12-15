@@ -12,8 +12,8 @@ const assert = require("node:assert/strict");
 		const response = await p.goto(url(port,path));
 		assert(response.ok(), String(response.status()) + " " + p.url());
 	}
-	async function page() {
-		const ctx = await browser.newContext({viewport:{width:390,height:844}});
+	async function page(options = {}) {
+		const ctx = await browser.newContext({viewport:{width:390,height:844}, ...options});
 		await ctx.route("**/*",route=>{
 			const u = new URL(route.request().url());
 			if(u.hostname !== "127.0.0.1" || ["/commits.atom","/instances.json"].includes(u.pathname)) return route.abort();
@@ -78,6 +78,26 @@ const assert = require("node:assert/strict");
 		await open(4,"/saved");
 		await open(4,"/settings");
 		console.log("Login, cancelled consent, disabled import routes and missing provider passed");
+		for (const viewport of [{width:390,height:844}, {width:820,height:1180}]) {
+			await page({viewport, hasTouch:true, isMobile:true});
+			await open(2,"/");
+			await visible(".destinations");
+			await click('[data-tab="saved"]');
+			await p.waitForURL(url(2,"/saved"));
+			assert.deepEqual(await width(), [viewport.width,viewport.width]);
+			await open(1,"/login");
+			await visible('form[action="/login/reddit"]');
+			const start = await p.request.post(url(1,"/login/reddit"),
+				{form:{return_to:"/saved"},maxRedirects:0});
+			const authorization = new URL(start.headers().location);
+			assert.equal(authorization.origin,"https://www.reddit.com");
+			const query = new URLSearchParams({error:"access_denied", state:authorization.searchParams.get("state")});
+			const cancel = await p.request.get(url(1,"/auth/callback?"+query),{maxRedirects:0});
+			assert.equal(cancel.headers().location,"/saved");
+			await p.context().close();
+		}
+		console.log("Touch phone and tablet navigation and OAuth cancellation passed");
+		await page();
 		await open(2,"/");
 		await shot("phone");
 		await visible("#login_link");
