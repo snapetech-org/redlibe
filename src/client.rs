@@ -836,6 +836,11 @@ async fn authed_json_with_bearer(path: String, quarantine: bool, bearer: &str) -
 	let client: &LazyLock<Client<_, Body>> = &CLIENT;
 	let response = client.request(request).await.map_err(|e| e.to_string())?;
 	let status = response.status();
+	if status == hyper::StatusCode::UNAUTHORIZED {
+		return Ok((serde_json::json!({"error":401,"message":"Unauthorized"}), None));
+	}
+	if !status.is_success() { return Err(format!("Reddit returned {status}.")); }
+
 
 	let body_bytes: Vec<u8> = match response.headers().get(header::CONTENT_ENCODING).and_then(|v| v.to_str().ok()) {
 		Some("gzip") => {
@@ -867,34 +872,27 @@ async fn authed_json_with_bearer(path: String, quarantine: bool, bearer: &str) -
 	Ok((json, None))
 }
 
-/// Fetch the list of subreddit display names the user is subscribed to.
-/// Uses the given bearer token (e.g. from OAuth callback). Used to populate Feeds nav when logged in.
-pub async fn fetch_subscribed_subreddits_with_bearer(bearer: &str) -> Result<Vec<String>, String> {
-	let path = "/subreddits/mine/subscriber.json?limit=100&raw_json=1".to_string();
-	let (json, _) = authed_json_with_bearer(path, false, bearer).await?;
-	if json["error"].is_i64() {
-		return Err(format!("Reddit API error {}: {} | {}", json["error"], json["reason"], json["message"]));
-	}
-	let children = json["data"]["children"].as_array().ok_or("Invalid mine/subscriber response")?;
-	let names: Vec<String> = children.iter().filter_map(|c| c["data"]["display_name"].as_str().map(String::from)).collect();
-	Ok(names)
-}
-
-/// Fetch the current user's subscribed subreddits (using AuthContext). Use when logged in to refresh the list.
+/// Load the complete listing. Refuse a repeated cursor instead of looping or losing data.
 pub async fn fetch_subscribed_subreddits(auth: &AuthContext) -> Result<Vec<String>, String> {
-	let path = "/subreddits/mine/subscriber.json?limit=100&raw_json=1".to_string();
-	let (json, _) = authed_json(path, false, auth).await?;
-	let children = json["data"]["children"].as_array().ok_or("Invalid mine/subscriber response")?;
-	let names: Vec<String> = children.iter().filter_map(|c| c["data"]["display_name"].as_str().map(String::from)).collect();
-	Ok(names)
+	let mut result = Vec::new();
+	let mut seen = std::collections::HashSet::new();
+	let mut cursor = String::new();
+	let mut current = auth.clone();
+	loop {
+		let path = format!("/subreddits/mine/subscriber.json?limit=100&raw_json=1{cursor}");
+		let (json, refreshed) = authed_json(path, false, &current).await?;
+		if let Some(session) = refreshed { current = AuthContext::UserSession(session); }
+		let children = json["data"]["children"].as_array().ok_or("Reddit did not return communities.")?;
+		result.extend(children.iter().filter_map(|c| c["data"]["display_name"].as_str()).map(str::to_owned));
+		let Some(next) = json["data"]["after"].as_str().filter(|v| !v.is_empty()) else { break };
+		if !seen.insert(next.to_owned()) || seen.len() > 250 { return Err("Community sync did not finish.".into()); }
+		cursor = format!("&after={}", percent_encoding::utf8_percent_encode(next, percent_encoding::NON_ALPHANUMERIC));
+	}
+	result.sort_by_key(|s| s.to_lowercase());
+	result.dedup_by(|a,b| a.eq_ignore_ascii_case(b));
+	Ok(result)
 }
 
-/// Make an authenticated POST request to a Reddit API endpoint.
-/// Used for actions like voting, subscribing, saving.
-///
-/// On 401 Unauthorized with a `UserSession` that has a non-empty `refresh_token`,
-/// refreshes the access token, retries once, and returns the new session so the
-/// caller can call `update_session_cookie`.
 pub async fn authed_post(path: String, body_str: String, auth: &AuthContext) -> Result<(Value, Option<SessionData>), String> {
 	let bearer = auth.bearer_token().ok_or("Authenticated POST requires a logged-in session")?;
 

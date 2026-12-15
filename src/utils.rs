@@ -675,6 +675,8 @@ pub struct Preferences {
 	#[revision(start = 1)]
 	#[serde(skip_serializing, skip_deserializing)]
 	pub logged_in: bool,
+	#[serde(skip)]
+	pub accounts: Vec<String>,
 	/// Authenticated Reddit username, or empty string if anonymous.
 	/// Computed at request time; never serialized.
 	#[revision(start = 1)]
@@ -804,12 +806,8 @@ impl Preferences {
 		let username = auth.username().unwrap_or("").to_string();
 		let csrf_token = auth.csrf_token();
 
-		// When logged in, prefer Reddit account subscriptions (set at login); otherwise use cookie list
-		let subscriptions: Vec<String> = if logged_in {
-			req
-				.cookie("reddit_subscriptions")
-				.map(|c| c.value().split('+').map(|s| s.to_string()).filter(|s| !s.is_empty()).collect())
-				.unwrap_or_else(|| setting(req, "subscriptions").split('+').map(String::from).filter(|s| !s.is_empty()).collect())
+		let subscriptions = if logged_in {
+			crate::auth::account_subscriptions(req)
 		} else {
 			setting(req, "subscriptions").split('+').map(String::from).filter(|s| !s.is_empty()).collect()
 		};
@@ -817,6 +815,7 @@ impl Preferences {
 		Self {
 			available_themes: themes,
 			logged_in,
+			accounts: AuthContext::all_usernames(req),
 			username,
 			csrf_token,
 			theme: setting(req, "theme"),

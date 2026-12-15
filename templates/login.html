@@ -1,119 +1,20 @@
-{% import "utils.html" as utils %}
 {% extends "base.html" %}
-
-{% block title %}Sign in — Redlib{% endblock %}
-
+{% block title %}Sign in · Redlibe{% endblock %}
 {% block content %}
-<div id="login_page">
-	<h1 id="login_title">Sign in</h1>
-
-	{% if let Some(err) = error %}
-	<div id="login_error" role="alert">{{ err }}</div>
+<section class="welcome" id="login_page">
+	<h1>{% if prefs.logged_in %}Add account{% else %}Sign in{% endif %}</h1>
+	{% if let Some(err) = error %}<p role="alert">{{ err }}</p>{% endif %}
+	{% if enabled %}
+	<p>Connect Reddit to vote, reply, post and see your Reddit communities. You’ll review permissions on Reddit.</p>
+	<form method="post" action="/login/reddit">
+		<input name="return_to" type="hidden" value="{{ return_to }}">
+		<button class="submit" type="submit">Continue with Reddit</button>
+	</form>
+	<p>Redlibe holds your session in an encrypted cookie. Your device bookmarks stay separate from Reddit.</p>
+	{% else %}
+	<p>Reddit sign-in is unavailable on this server. You can still manage your device bookmarks.</p>
 	{% endif %}
-
-	<div id="login_options">
-
-		<section class="login_card" id="login_local_card">
-			<h2>Import session from this machine</h2>
-			<p class="login_card_desc">
-				Read a Reddit browser session from a local Firefox/LibreWolf/Chrome/Edge profile.
-				Firefox-family works now. Chromium profiles are discovered, but encrypted cookies may require extra OS support.
-			</p>
-			<form method="POST" action="/login/local-import">
-				<div class="login_field login_field_radio">
-					<span class="login_radio_label">Browser</span>
-					<label class="login_radio">
-						<input type="radio" name="browser" value="firefox" checked>
-						Firefox
-					</label>
-					<label class="login_radio">
-						<input type="radio" name="browser" value="librewolf">
-						LibreWolf
-					</label>
-					<label class="login_radio">
-						<input type="radio" name="browser" value="chrome">
-						Chrome
-					</label>
-					<label class="login_radio">
-						<input type="radio" name="browser" value="edge">
-						Edge
-					</label>
-				</div>
-				<div class="login_field">
-					<label for="profile_id">Discovered profile (optional)</label>
-					<select id="profile_id" name="profile_id">
-						<option value="">Auto-select first matching profile</option>
-						{% for profile in local_profiles %}
-						<option value="{{ profile.id }}">{{ profile.label }} — {{ profile.browser }}</option>
-						{% endfor %}
-					</select>
-				</div>
-				<div class="login_field">
-					<label for="profile_path">Manual profile path (optional)</label>
-					<input type="text" id="profile_path" name="profile_path"
-						   placeholder="Path to browser profile directory (contains cookies.sqlite or Cookies)"
-						   autocomplete="off" spellcheck="false">
-					<p class="login_field_hint">Leave blank to auto-discover a profile.</p>
-				</div>
-				<button type="submit" class="login_btn">
-					Import local session →
-				</button>
-			</form>
-		</section>
-
-		<!-- SSH browser import: extract Reddit session from Firefox/LibreWolf on a remote host -->
-		<section class="login_card" id="login_ssh_card">
-			<h2>Import session via SSH</h2>
-			<p class="login_card_desc">
-				Copy the active Reddit session from a Firefox-based browser
-				on a remote machine via SSH. No app registration needed.
-			</p>
-			<form method="POST" action="/login/ssh-import">
-				<div class="login_field">
-					<label for="ssh_host">SSH host</label>
-					<input type="text" id="ssh_host" name="ssh_host"
-						   value="{{ ssh_host }}"
-						   placeholder="hostname or user@host"
-						   autocomplete="off" spellcheck="false">
-				</div>
-				<div class="login_field">
-					<label for="ssh_user">SSH user</label>
-					<input type="text" id="ssh_user" name="ssh_user"
-						   value="{{ ssh_user }}"
-						   placeholder="username"
-						   autocomplete="off" spellcheck="false">
-				</div>
-				<div class="login_field">
-					<label for="ssh_private_key">SSH private key (optional)</label>
-					<textarea id="ssh_private_key" name="ssh_private_key" rows="6" placeholder="Paste your private key (same key you use to ssh user@host from your machine; its public key is in authorized_keys on the remote host)." autocomplete="off" spellcheck="false"></textarea>
-					<p class="login_field_hint">Use <strong>your</strong> private key — the one that logs you into the host above (e.g. <code>ssh {{ ssh_user }}@{{ ssh_host }}</code>). The redlibe server uses it once to SSH from the pod to that host. Not the pod’s key or the host’s key. Multi-line, begins with -----BEGIN ... PRIVATE KEY-----. Or use the password field instead.</p>
-				</div>
-				<div class="login_field">
-					<label for="ssh_password">SSH password (optional)</label>
-					<input type="password" id="ssh_password" name="ssh_password" placeholder="Password for SSH login"
-						   autocomplete="off" spellcheck="false">
-				</div>
-				<div class="login_field login_field_radio">
-					<span class="login_radio_label">Browser</span>
-					<label class="login_radio">
-						<input type="radio" name="browser" value="auto" checked>
-						Auto-detect
-					</label>
-					<label class="login_radio">
-						<input type="radio" name="browser" value="firefox">
-						Firefox
-					</label>
-					<label class="login_radio">
-						<input type="radio" name="browser" value="librewolf">
-						LibreWolf
-					</label>
-				</div>
-				<button type="submit" class="login_btn login_btn_ssh">
-					Import session →
-				</button>
-			</form>
-		</section>
-
-	</div><!-- #login_options -->
-</div><!-- #login_page -->
+	<a href="{{ return_to }}">Continue reading</a>
+	<a href="/saved">Open Saved</a>
+</section>
 {% endblock %}

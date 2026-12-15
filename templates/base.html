@@ -70,6 +70,16 @@
 						<a href="/user/{{ prefs.username }}/hidden">Hidden</a>
 						<a href="/inbox">Inbox</a>
 						<div class="dropdown-divider"></div>
+						{% for name in prefs.accounts %}
+						{% if name.as_str() != prefs.username.as_str() %}
+						<form action="/auth/switch" method="post">
+							<input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">
+							<input type="hidden" name="username" value="{{ name }}">
+							<button type="submit">Switch to u/{{ name }}</button>
+							<button type="submit" formaction="/auth/remove">Sign out u/{{ name }}</button>
+						</form>
+						{% endif %}
+						{% endfor %}
 						<a href="/login">Add account</a>
 						<form id="logout_form" method="POST" action="/logout">
 							<input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">

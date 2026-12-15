@@ -1,9 +1,7 @@
 //! Authentication subsystem for redlib-extended.
 //!
-//! Supports four auth modes, resolved in priority order per request:
-//!   1. `REDLIB_RAW_TOKEN` — raw bearer token from environment (headless/script use)
-//!   2. `rl_session` cookie — real Reddit OAuth session (user login flow)
-//!   3. Anonymous — falls through to the spoofed anonymous `OAUTH_CLIENT`
+//! Only per-browser OAuth sessions identify website visitors.
+//! API callers may separately supply their own authorization header.
 //!
 //! Session cookies are encrypted with AES-256-GCM. The key is derived via
 //! HKDF-SHA256 from `REDLIB_SESSION_SECRET`. No server-side DB required.
@@ -31,9 +29,8 @@ use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
 
 use crate::client;
-use crate::config::{set_runtime_user_agent, CONFIG};
+use crate::config::CONFIG;
 use crate::server::{RequestExt, ResponseExt};
-use crate::token_import;
 use crate::utils::{redirect, template, Preferences};
 
 // ----- Login page template -----
@@ -44,28 +41,11 @@ struct LoginPage<'a> {
 	prefs: Preferences,
 	url: String,
 	error: Option<&'a str>,
-	ssh_host: String,
-	ssh_user: String,
-	local_profiles: Vec<LoginLocalProfile>,
+	enabled: bool,
+	return_to: String,
 }
 
-#[derive(Debug, Clone)]
-struct LoginLocalProfile {
-	id: String,
-	label: String,
-	browser: String,
-}
-
-/// Maximum POST body size accepted by auth handlers (16 KiB — allows pasted SSH private key).
 const MAX_BODY_SIZE: usize = 16 * 1024;
-
-/// Holds path to a temporary private key file; removes it on drop.
-struct TempKeyFile(std::path::PathBuf);
-impl Drop for TempKeyFile {
-	fn drop(&mut self) {
-		let _ = std::fs::remove_file(&self.0);
-	}
-}
 
 /// Ephemeral 32-byte key used when `REDLIB_SESSION_SECRET` is not configured.
 /// Sessions encrypted with this key do NOT survive server restarts.
@@ -100,9 +80,9 @@ pub fn active_session_cookie_name() -> &'static str {
 
 pub fn csrf_cookie_name() -> &'static str {
 	if secure_cookies() {
-		"__Host-rl_csrf"
+		"__Host-rl_oauth_state"
 	} else {
-		"rl_csrf"
+		"rl_oauth_state"
 	}
 }
 
@@ -115,7 +95,7 @@ pub fn subscriptions_cookie_name() -> &'static str {
 }
 
 /// Reddit OAuth scopes requested during the user login flow.
-const OAUTH_SCOPES: &str = "identity read vote subscribe history save submit privatemessages";
+const OAUTH_SCOPES: &str = "identity read vote subscribe mysubreddits history save submit edit privatemessages";
 
 // ----- Session data -----
 
@@ -193,50 +173,19 @@ pub enum AuthContext {
 }
 
 impl AuthContext {
-	/// Resolve auth context for a request. Resolution order:
-	/// 1. `REDLIB_RAW_TOKEN` — direct bearer token (highest priority)
-	/// 2. `REDLIB_BROWSER_TOKEN` — browser-exported `token_v2` JWT, decoded to bearer
-	/// 3. `rl_session` cookie — encrypted OAuth session vault
-	/// 4. `Anonymous`
 	pub fn from_request(req: &Request<Body>) -> Self {
-		// Priority 1: raw bearer token from config
-		if let Some(token) = CONFIG.raw_token.clone().filter(|s| !s.is_empty()) {
-			return AuthContext::RawBearer(token);
-		}
-
-		// Priority 2: browser-exported token (token_v2 JWT or raw bearer)
-		if let Some(raw) = CONFIG.browser_token.clone().filter(|s| !s.is_empty()) {
-			let bearer = decode_browser_token(&raw).unwrap_or(raw);
-			return AuthContext::RawBearer(bearer);
-		}
-
-		// Priority 3: encrypted session vault cookie
-		if let Some(cookie) = req.cookie(session_cookie_name()) {
-			if let Some(vault) = decrypt_vault(cookie.value()) {
-				// Find active session: first by rl_active cookie, then first in vault
-				let active_username = req.cookie(active_session_cookie_name()).map(|c| c.value().to_string());
-				let now = OffsetDateTime::now_utc().unix_timestamp();
-
-				// Try active username first
-				if let Some(username) = active_username {
-					if let Some(session) = vault.get(&username) {
-						if session.expires_at > now - 30 {
-							return AuthContext::UserSession(session.clone());
-						}
-					}
-				}
-
-				// Fall back to first valid session
-				for session in &vault.sessions {
-					if session.expires_at > now - 30 {
-						return AuthContext::UserSession(session.clone());
-					}
-				}
-			}
-		}
-
-		// Priority 4: anonymous
-		AuthContext::Anonymous
+		let vault = request_vault(req);
+		let active = req.cookie(active_session_cookie_name());
+		// Never silently select a different account when the active one expires.
+		let session = match active {
+			Some(name) => vault.get(name.value()),
+			None => vault.active_session(),
+		};
+		session
+			.filter(|s| s.expires_at > OffsetDateTime::now_utc().unix_timestamp() || !s.refresh_token.is_empty())
+			.cloned()
+			.map(Self::UserSession)
+			.unwrap_or(Self::Anonymous)
 	}
 
 	/// Return all usernames in the session vault (for account switching UI).
@@ -325,31 +274,6 @@ fn session_key() -> [u8; 32] {
 	}
 }
 
-/// Attempt to decode a browser-exported Reddit `token_v2` JWT and extract
-/// the bearer token from the payload.
-///
-/// Reddit's `token_v2` cookie is a JWT whose payload contains an `access_token`
-/// field (or `token` in some client builds). If the input is not a valid JWT,
-/// it is returned as-is so callers can treat it as a raw bearer token.
-pub fn decode_browser_token(raw: &str) -> Option<String> {
-	// JWT format: header.payload.signature — we only need the payload
-	let parts: Vec<&str> = raw.splitn(3, '.').collect();
-	if parts.len() < 2 {
-		return None;
-	}
-	// Base64url-decode the payload (no padding required by base64url)
-	let payload_bytes = general_purpose::URL_SAFE_NO_PAD.decode(parts[1]).ok()?;
-	let payload: serde_json::Value = serde_json::from_slice(&payload_bytes).ok()?;
-
-	// Try common field names used by Reddit's various client builds
-	for field in &["access_token", "token", "accessToken"] {
-		if let Some(tok) = payload[field].as_str().filter(|s| !s.is_empty()) {
-			return Some(tok.to_string());
-		}
-	}
-	None
-}
-
 /// Encrypt `SessionData` to a base64 string suitable for a cookie value.
 ///
 /// Wire format: `base64(nonce_12_bytes || aes_gcm_ciphertext)`
@@ -413,100 +337,93 @@ pub fn decrypt_vault(encoded: &str) -> Option<SessionVault> {
 	serde_json::from_slice(&plaintext).ok()
 }
 
-const AUTH_LANDING_PATH: &str = "/settings";
-
-/// Add a new session to the vault and return a response with updated cookies.
-/// Sets the new session as active.
-pub fn add_session_to_vault(session: SessionData) -> Result<Response<Body>, String> {
-	let mut vault = SessionVault::new();
-	vault.add(session.clone());
-
-	let encrypted = encrypt_vault(&vault).ok_or("Failed to encrypt session vault")?;
-	let mut response = redirect(AUTH_LANDING_PATH);
-	response.insert_cookie(
-		Cookie::build((session_cookie_name(), encrypted))
-			.path("/")
-			.http_only(true)
-			.secure(secure_cookies())
-			.same_site(SameSite::Lax)
-			.expires(OffsetDateTime::now_utc() + Duration::weeks(4))
-			.into(),
-	);
-	// Set active session to the new username
-	response.insert_cookie(
-		Cookie::build((active_session_cookie_name(), session.username.clone()))
-			.path("/")
-			.http_only(true)
-			.secure(secure_cookies())
-			.same_site(SameSite::Lax)
-			.expires(OffsetDateTime::now_utc() + Duration::weeks(4))
-			.into(),
-	);
-	Ok(response)
+fn request_vault(req: &Request<Body>) -> SessionVault {
+	req.cookie(session_cookie_name()).and_then(|c| decrypt_vault(c.value())).unwrap_or_default()
 }
 
-/// Switch to a different account in the vault.
-pub fn switch_active_session(username: &str, vault_cookie: Option<&str>) -> Result<Response<Body>, String> {
-	// Verify the username exists in the vault
-	if let Some(cookie_val) = vault_cookie {
-		let vault = decrypt_vault(cookie_val).ok_or("No sessions found")?;
-		if vault.get(username).is_none() {
-			return Err("Session not found".to_string());
-		}
+fn persist_vault(res: &mut Response<Body>, vault: &SessionVault) -> Result<(), String> {
+	if vault.sessions.is_empty() {
+		res.remove_cookie(session_cookie_name().to_owned());
+		return Ok(());
 	}
-
-	let mut response = redirect(AUTH_LANDING_PATH);
-	response.insert_cookie(
-		Cookie::build((active_session_cookie_name(), username.to_string()))
+	let data = encrypt_vault(vault)
+		.filter(|s| s.len() <= 3800)
+		.ok_or("Account storage is full. Remove an account before adding another.")?;
+	res.insert_cookie(
+		Cookie::build((session_cookie_name(), data))
 			.path("/")
 			.http_only(true)
 			.secure(secure_cookies())
 			.same_site(SameSite::Lax)
-			.expires(OffsetDateTime::now_utc() + Duration::weeks(4))
+			.max_age(Duration::weeks(4))
 			.into(),
 	);
-	Ok(response)
+	Ok(())
 }
 
-/// Remove a session from the vault.
-pub fn remove_session_from_vault(username: &str, vault_cookie: Option<&str>) -> Result<Response<Body>, String> {
-	let mut vault = vault_cookie.and_then(|c| decrypt_vault(c)).unwrap_or_default();
-
-	// If removing active session, switch to another if available
-	let had_active = vault.get(username).is_some();
-	let was_only = vault.sessions.len() == 1;
-	vault.remove(username);
-
-	let encrypted = encrypt_vault(&vault).ok_or("Failed to encrypt session vault")?;
-	let mut response = redirect(AUTH_LANDING_PATH);
-	response.insert_cookie(
-		Cookie::build((session_cookie_name(), encrypted))
-			.path("/")
-			.http_only(true)
-			.secure(secure_cookies())
-			.same_site(SameSite::Lax)
-			.expires(OffsetDateTime::now_utc() + Duration::weeks(4))
-			.into(),
-	);
-
-	// If we removed the active session and there are others, switch to first
-	if had_active && !was_only {
-		if let Some(first) = vault.active_session() {
-			response.insert_cookie(
-				Cookie::build((active_session_cookie_name(), first.username.clone()))
-					.path("/")
-					.http_only(true)
-					.secure(secure_cookies())
-					.same_site(SameSite::Lax)
-					.expires(OffsetDateTime::now_utc() + Duration::weeks(4))
-					.into(),
-			);
-		}
-	} else if was_only || vault.sessions.is_empty() {
-		// No sessions left - clear active cookie
-		response.remove_cookie(active_session_cookie_name().to_string());
+fn activate(res: &mut Response<Body>, name: &str) {
+	if name.is_empty() {
+		res.remove_cookie(active_session_cookie_name().to_string());
+	} else {
+		res.insert_cookie(
+			Cookie::build((active_session_cookie_name(), name.to_owned()))
+				.path("/")
+				.http_only(true)
+				.secure(secure_cookies())
+				.same_site(SameSite::Lax)
+				.max_age(Duration::weeks(4))
+				.into(),
+		);
 	}
-	Ok(response)
+}
+
+fn sub_key(index: usize) -> String {
+	if index == 0 {
+		subscriptions_cookie_name().to_owned()
+	} else {
+		format!("{}{index}", subscriptions_cookie_name())
+	}
+}
+
+pub fn account_subscriptions(req: &Request<Body>) -> Vec<String> {
+	(0..32)
+		.map_while(|i| req.cookie(&sub_key(i)).map(|v| v.value().to_owned()))
+		.flat_map(|part| part.split('+').filter(|v| !v.is_empty()).map(str::to_owned).collect::<Vec<_>>())
+		.collect()
+}
+
+pub fn store_subscriptions(req: &Request<Body>, res: &mut Response<Body>, names: &[String]) {
+	let mut chunks = Vec::new();
+	let mut chunk = String::new();
+	for name in names {
+		if chunk.len() + name.len() + 1 > 3650 {
+			chunks.push(std::mem::take(&mut chunk));
+		}
+		if !chunk.is_empty() {
+			chunk.push('+');
+		}
+		chunk.push_str(name);
+	}
+	if !chunk.is_empty() {
+		chunks.push(chunk);
+	}
+	for i in chunks.len()..32 {
+		if req.cookie(&sub_key(i)).is_none() {
+			break;
+		}
+		res.remove_cookie(sub_key(i));
+	}
+	for (i, value) in chunks.into_iter().enumerate() {
+		res.insert_cookie(
+			Cookie::build((sub_key(i), value))
+				.path("/")
+				.secure(secure_cookies())
+				.http_only(true)
+				.same_site(SameSite::Lax)
+				.max_age(Duration::weeks(4))
+				.into(),
+		);
+	}
 }
 
 /// Returns `true` when the `Secure` cookie attribute should be set.
@@ -521,34 +438,26 @@ pub fn secure_cookies() -> bool {
 		.unwrap_or(false)
 }
 
-/// Returns the SSH connection timeout in seconds. Default: 15.
-fn ssh_timeout() -> u64 {
-	CONFIG.ssh_timeout.as_deref().and_then(|v| v.parse().ok()).unwrap_or(15)
-}
-
-/// Returns whether strict SSH host key checking is enabled.
-/// When disabled (default), new hosts are automatically added to known_hosts.
-/// When enabled, the host must already be in known_hosts.
-fn ssh_strict_host_key_checking() -> bool {
-	CONFIG
-		.ssh_strict_host_key_checking
-		.as_deref()
-		.map(|v| v.eq_ignore_ascii_case("on") || v == "1" || v.eq_ignore_ascii_case("true"))
-		.unwrap_or(false)
-}
-
-/// Reserialize a mutated `SessionData` back into the session cookie on a response.
+/// The response layer merges a refreshed session into the original vault.
 pub fn update_session_cookie(response: &mut Response<Body>, data: &SessionData) {
-	if let Some(encrypted) = encrypt_session(data) {
-		response.insert_cookie(
-			Cookie::build((session_cookie_name(), encrypted))
-				.path("/")
-				.http_only(true)
-				.secure(secure_cookies())
-				.same_site(SameSite::Lax)
-				.expires(OffsetDateTime::now_utc() + Duration::weeks(4))
-				.into(),
-		);
+	response.extensions_mut().insert(data.clone());
+}
+
+pub fn commit_refresh(response: &mut Response<Body>, headers: &hyper::HeaderMap) {
+	let Some(data) = response.extensions_mut().remove::<SessionData>() else { return };
+	let Some(mut vault) = headers
+		.get(hyper::header::COOKIE)
+		.and_then(|h| h.to_str().ok())
+		.and_then(|s| s.split(';').filter_map(|item| Cookie::parse(item.trim()).ok()).find(|c| c.name() == session_cookie_name()))
+		.and_then(|c| decrypt_vault(c.value()))
+	else {
+		return;
+	};
+	if let Some(item) = vault.sessions.iter_mut().find(|s| s.username == data.username && s.csrf_token == data.csrf_token) {
+		*item = data;
+		if persist_vault(response, &vault).is_err() {
+			log::warn!("Could not save refreshed session");
+		}
 	}
 }
 
@@ -567,86 +476,42 @@ pub fn validate_csrf_token(auth: &AuthContext, submitted: &str) -> Result<(), St
 
 // ----- OAuth routes -----
 
-/// `GET /login` — show the login choice page (Reddit OAuth or SSH import).
-/// Redirects to `/settings` if already authenticated.
-pub async fn login_page(req: Request<Body>) -> Result<Response<Body>, String> {
-	let auth = AuthContext::from_request(&req);
-	if auth.is_authenticated() {
-		return Ok(redirect(AUTH_LANDING_PATH));
-	}
-	let prefs = Preferences::new(&req);
-	let page = build_login_page(&prefs, None);
-	Ok(template(&page))
+pub fn oauth_available() -> bool {
+	[&CONFIG.oauth_client_id, &CONFIG.oauth_client_secret, &CONFIG.oauth_redirect_uri]
+		.iter()
+		.all(|s| s.as_deref().is_some_and(|v| !v.trim().is_empty() && !v.eq_ignore_ascii_case("placeholder")))
 }
 
-fn build_login_page<'a>(prefs: &Preferences, error: Option<&'a str>) -> LoginPage<'a> {
-	let local_profiles = token_import::discover_local_profiles()
-		.into_iter()
-		.map(|p| LoginLocalProfile {
-			id: p.id,
-			label: p.label,
-			browser: p.browser,
-		})
-		.collect();
-
-	LoginPage {
-		url: "/login".to_string(),
-		ssh_host: CONFIG.ssh_host.clone().unwrap_or_else(|| "kspld0".to_string()),
-		ssh_user: CONFIG.ssh_user.clone().unwrap_or_else(|| "keith".to_string()),
+fn login_response(req: &Request<Body>, error: Option<&str>, return_to: &str) -> Response<Body> {
+	template(&LoginPage {
+		prefs: Preferences::new(req),
+		url: "/login".to_owned(),
 		error,
-		prefs: prefs.clone(),
-		local_profiles,
-	}
+		enabled: oauth_available(),
+		return_to: crate::vote::safe_return_to(return_to).to_owned(),
+	})
 }
 
-async fn complete_browser_import_login(bearer_token: String, user_agent: Option<String>) -> Result<Response<Body>, String> {
-	let username = fetch_username(&bearer_token).await.unwrap_or_else(|_| "unknown".to_string());
-	let reddit_subs = client::fetch_subscribed_subreddits_with_bearer(&bearer_token).await.unwrap_or_default();
-
-	if let Some(ua) = user_agent.filter(|s| !s.is_empty()) {
-		set_runtime_user_agent(ua);
-	}
-
-	let session = SessionData {
-		access_token: bearer_token,
-		refresh_token: String::new(),
-		username,
-		expires_at: OffsetDateTime::now_utc().unix_timestamp() + 6 * 3600,
-		csrf_token: Uuid::new_v4().to_string(),
-	};
-
-	let mut response = add_session_to_vault(session)?;
-
-	if !reddit_subs.is_empty() {
-		response.insert_cookie(
-			Cookie::build((subscriptions_cookie_name(), reddit_subs.join("+")))
-				.path("/")
-				.http_only(true)
-				.secure(secure_cookies())
-				.same_site(SameSite::Lax)
-				.expires(OffsetDateTime::now_utc() + Duration::weeks(4))
-				.into(),
-		);
-	}
-
-	Ok(response)
+pub async fn login_page(req: Request<Body>) -> Result<Response<Body>, String> {
+	let target = crate::utils::param(&req.uri().to_string(), "return_to").unwrap_or_else(|| "/".into());
+	Ok(login_response(&req, None, &target))
 }
 
-/// `POST /login/reddit` — generate a CSRF state token, then redirect to Reddit's
-/// OAuth consent page.
-pub async fn login_reddit(req: Request<Body>) -> Result<Response<Body>, String> {
-	let client_id = match CONFIG.oauth_client_id.as_deref() {
-		Some(id) if !id.trim().is_empty() && !id.eq_ignore_ascii_case("placeholder") => id.to_string(),
-		_ => {
-			let prefs = Preferences::new(&req);
-			return render_login_error(
-				&prefs,
-				"Reddit OAuth is not configured. Set REDLIB_OAUTH_CLIENT_ID and REDLIB_OAUTH_CLIENT_SECRET in redlibe-secrets. In your Reddit app (reddit.com/prefs/apps) set redirect URI to https://redlibe.home/auth/callback.",
-			);
-		}
-	};
-	let redirect_uri = CONFIG.oauth_redirect_uri.clone().ok_or("REDLIB_OAUTH_REDIRECT_URI is not configured")?;
-
+pub async fn login_reddit(mut req: Request<Body>) -> Result<Response<Body>, String> {
+	if !oauth_available() {
+		return Ok(login_response(&req, Some("Sign-in is unavailable on this server."), "/"));
+	}
+	let client_id = CONFIG.oauth_client_id.as_deref().unwrap_or_default();
+	let redirect_uri = CONFIG.oauth_redirect_uri.as_deref().unwrap_or_default();
+	let body = hyper::body::to_bytes(req.body_mut()).await.map_err(|e| e.to_string())?;
+	if body.len() > MAX_BODY_SIZE {
+		return Err("Request too large".to_owned());
+	}
+	let back = url::form_urlencoded::parse(&body)
+		.find(|(k, _)| k == "return_to")
+		.map(|(_, v)| v.into_owned())
+		.unwrap_or_default();
+	let back = crate::vote::safe_return_to(&back);
 	// CSRF state token — stored in a short-lived cookie, compared on callback
 	let state = Uuid::new_v4().to_string();
 
@@ -655,526 +520,26 @@ pub async fn login_reddit(req: Request<Body>) -> Result<Response<Body>, String> 
 		client_id = percent_encoding::utf8_percent_encode(&client_id, percent_encoding::NON_ALPHANUMERIC),
 		state = &state,
 		redirect_uri = percent_encoding::utf8_percent_encode(&redirect_uri, percent_encoding::NON_ALPHANUMERIC),
-		scopes = OAUTH_SCOPES,
+		scopes = percent_encoding::utf8_percent_encode(OAUTH_SCOPES, percent_encoding::NON_ALPHANUMERIC),
 	);
 
 	let mut response = redirect(&authorize_url);
 	response.insert_cookie(
-		Cookie::build((csrf_cookie_name(), state))
-			.path("/")
-			.http_only(true)
-			.secure(secure_cookies())
-			.same_site(SameSite::Lax)
-			// Expire the CSRF cookie after 10 minutes — enough time to complete login
-			.expires(OffsetDateTime::now_utc() + Duration::minutes(10))
-			.into(),
+		Cookie::build((
+			csrf_cookie_name(),
+			format!("{state}.{}", general_purpose::URL_SAFE_NO_PAD.encode(if back.len() < 1800 { back } else { "/" })),
+		))
+		.path("/")
+		.http_only(true)
+		.secure(secure_cookies())
+		.same_site(SameSite::Lax)
+		// Expire the CSRF cookie after 10 minutes — enough time to complete login
+		.expires(OffsetDateTime::now_utc() + Duration::minutes(10))
+		.into(),
 	);
 	Ok(response)
 }
 
-/// `POST /login/ssh-import` — extract a Reddit bearer token from a Firefox or
-/// LibreWolf installation on a remote machine via SSH and sqlite3.
-///
-/// Form fields: `ssh_host`, `ssh_user`, `browser` (librewolf | firefox).
-/// Reads cookies.sqlite on the remote, decodes the token_v2 JWT, detects the
-/// browser version/arch for a matching User-Agent, then creates a session.
-pub async fn login_ssh_import(req: Request<Body>) -> Result<Response<Body>, String> {
-	let prefs = Preferences::new(&req);
-
-	let body_bytes = hyper::body::to_bytes(req.into_body()).await.map_err(|e| e.to_string())?;
-	if body_bytes.len() > MAX_BODY_SIZE {
-		return Err("Request body too large".to_string());
-	}
-	let form: HashMap<String, String> = url::form_urlencoded::parse(&body_bytes).map(|(k, v)| (k.into_owned(), v.into_owned())).collect();
-
-	let ssh_host = form
-		.get("ssh_host")
-		.map(|s| s.trim().to_string())
-		.unwrap_or_else(|| CONFIG.ssh_host.clone().unwrap_or_else(|| "kspld0".to_string()));
-	let ssh_user = form
-		.get("ssh_user")
-		.map(|s| s.trim().to_string())
-		.unwrap_or_else(|| CONFIG.ssh_user.clone().unwrap_or_else(|| "keith".to_string()));
-	let browser = form.get("browser").map(|s| s.as_str()).unwrap_or("auto");
-
-	// Validate ssh_host and ssh_user to prevent injection (used as CLI args, not shell strings)
-	if !ssh_host.chars().all(|c| c.is_alphanumeric() || c == '.' || c == '-' || c == '_') {
-		return render_login_error(&prefs, "Invalid SSH host — only alphanumeric, dots, hyphens, underscores allowed");
-	}
-	if !ssh_user.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '-') {
-		return render_login_error(&prefs, "Invalid SSH user — only alphanumeric, underscores, hyphens allowed");
-	}
-
-	let has_pasted_key = form.get("ssh_private_key").map(|s| !s.trim().is_empty()).unwrap_or(false);
-	let ssh_password = form.get("ssh_password").map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
-	let has_config_key = CONFIG.ssh_key.as_ref().map(|k| !k.trim().is_empty()).unwrap_or(false);
-	if !has_pasted_key && ssh_password.is_none() && !has_config_key {
-		return render_login_error(&prefs, "Provide either an SSH private key or an SSH password (or both).");
-	}
-
-	// Use pasted private key from form if provided; otherwise we'll use password or config key
-	let (key_path_opt, _temp_guard) = if let Some(pasted) = form.get("ssh_private_key").map(|s| s.trim()) {
-		if pasted.is_empty() {
-			(None, None)
-		} else {
-			// Normalize for OpenSSH: strip BOM, CRLF -> LF, ensure trailing newline (avoids "error in libcrypto")
-			let normalized = pasted.strip_prefix('\u{feff}').unwrap_or(pasted).replace("\r\n", "\n").replace('\r', "\n");
-			let normalized = if normalized.ends_with('\n') { normalized } else { format!("{normalized}\n") };
-			// Detect public key paste (one line starting with "ssh-rsa " or "ssh-ed25519 ") — SSH needs the private key to connect
-			if normalized.starts_with("ssh-rsa ") || normalized.starts_with("ssh-ed25519 ") {
-				if normalized.lines().count() <= 1 {
-					return render_login_error(
-						&prefs,
-						"You pasted a public key (the one-line .pub file). SSH login requires your private key: open the file without .pub (e.g. ~/.ssh/id_ed25519) and paste its full contents (starts with -----BEGIN ... PRIVATE KEY-----).",
-					);
-				}
-			}
-			let temp_dir = std::env::temp_dir();
-			let path = temp_dir.join(format!("redlib_ssh_{}.key", Uuid::new_v4()));
-			if std::fs::write(&path, normalized).is_err() {
-				return render_login_error(&prefs, "Could not write temporary key file");
-			}
-			#[cfg(unix)]
-			{
-				use std::os::unix::fs::PermissionsExt;
-				if std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).is_err() {
-					let _ = std::fs::remove_file(&path);
-					return render_login_error(&prefs, "Could not set key file permissions");
-				}
-			}
-			let path_str = path.to_string_lossy().into_owned();
-			(Some(path_str), Some(TempKeyFile(path)))
-		}
-	} else {
-		(None, None)
-	};
-
-	// If no pasted key, use config key path only when password not provided (so key-only from server config)
-	let key_path_opt = if key_path_opt.is_some() {
-		key_path_opt
-	} else if ssh_password.is_none() {
-		let k = CONFIG.ssh_key.clone().unwrap_or_else(|| "~/.ssh/id_ed25519".to_string());
-		Some(shellexpand::tilde(&k).into_owned())
-	} else {
-		None
-	};
-
-	// Run the extraction: key+passphrase when both provided, else key-only, else password-only
-	let result = match (key_path_opt.as_ref(), ssh_password.as_ref()) {
-		(Some(kp), Some(pass)) => {
-			log::info!("SSH import: using key auth with passphrase");
-			ssh_extract_token_key_passphrase(&ssh_host, &ssh_user, kp, pass, browser).await
-		}
-		(Some(kp), None) => {
-			log::info!("SSH import: using key-only auth");
-			ssh_extract_token(&ssh_host, &ssh_user, kp, browser).await
-		}
-		(None, Some(pass)) => {
-			log::info!("SSH import: using password auth");
-			ssh_extract_token_with_password(&ssh_host, &ssh_user, pass, browser).await
-		}
-		(None, None) => {
-			return render_login_error(&prefs, "Provide either an SSH private key or an SSH password (or both).");
-		}
-	};
-
-	match result {
-		Err(e) => {
-			let msg = if e.contains("Load key") && (e.contains("libcrypto") || e.contains("Permission denied (publickey)")) {
-				format!(
-					"SSH extraction failed: {e} \
-					— Use your private key (starts with -----BEGIN ... PRIVATE KEY-----), not the public key. \
-					If the key is passphrase-protected, enter the passphrase in the password field.",
-				)
-			} else {
-				format!("SSH extraction failed: {e}")
-			};
-			render_login_error(&prefs, &msg)
-		}
-		Ok((bearer_token, user_agent)) => complete_browser_import_login(bearer_token, Some(user_agent)).await,
-	}
-}
-
-/// `POST /login/local-import` — import a browser token from a local browser profile.
-///
-/// Form fields:
-/// - `browser` (librewolf | firefox | chrome | edge)
-/// - `profile_id` (optional discovered profile id)
-/// - `profile_path` (optional manual override path)
-pub async fn login_local_import(req: Request<Body>) -> Result<Response<Body>, String> {
-	let prefs = Preferences::new(&req);
-	let body_bytes = hyper::body::to_bytes(req.into_body()).await.map_err(|e| e.to_string())?;
-	if body_bytes.len() > MAX_BODY_SIZE {
-		return Err("Request body too large".to_string());
-	}
-	let form: HashMap<String, String> = url::form_urlencoded::parse(&body_bytes).map(|(k, v)| (k.into_owned(), v.into_owned())).collect();
-
-	let browser = form.get("browser").map(|s| s.as_str()).unwrap_or("firefox");
-	let profile_id = form.get("profile_id").map(|s| s.as_str());
-	let profile_path = form.get("profile_path").map(|s| s.as_str());
-
-	match token_import::import_local(browser, profile_id, profile_path) {
-		Ok(imported) => complete_browser_import_login(imported.bearer_token, imported.user_agent).await,
-		Err(e) => {
-			let msg = format!("Local import failed: {e}");
-			render_login_error(&prefs, &msg)
-		}
-	}
-}
-
-/// Re-render the login page with an inline error message.
-fn render_login_error(prefs: &Preferences, msg: &str) -> Result<Response<Body>, String> {
-	let page = build_login_page(prefs, Some(msg));
-	Ok(template(&page))
-}
-
-/// Returns `(find_dirs, version_bin)` for the remote shell script based on
-/// the browser choice. "auto" searches all known Firefox-based profile dirs.
-fn browser_script_parts(browser: &str) -> (&'static str, &'static str) {
-	match browser {
-		"firefox" => ("~/.mozilla/firefox ~/.var/app/org.mozilla.firefox/.mozilla/firefox", "firefox"),
-		"librewolf" => (
-			// LibreWolf may be at ~/.librewolf (traditional) or ~/.config/librewolf/librewolf (XDG/packaged)
-			"~/.librewolf ~/.config/librewolf/librewolf ~/.var/app/io.gitlab.librewolf-community/.librewolf",
-			"librewolf",
-		),
-		// auto: try all known paths for both browsers
-		_ => (
-			"~/.librewolf ~/.config/librewolf/librewolf ~/.mozilla/firefox \
-~/.var/app/io.gitlab.librewolf-community/.librewolf ~/.var/app/org.mozilla.firefox/.mozilla/firefox",
-			"librewolf 2>/dev/null || firefox",
-		),
-	}
-}
-
-/// Extract a Reddit bearer token and build a matching Firefox User-Agent by
-/// SSHing to the remote machine and querying its browser cookies.sqlite via sqlite3.
-///
-/// Returns `(bearer_token, user_agent_string)`.
-async fn ssh_extract_token(host: &str, user: &str, key_path: &str, browser: &str) -> Result<(String, String), String> {
-	let (find_dirs, version_bin) = browser_script_parts(browser);
-	let remote_script = format!(
-		r#"set -e
-DB=$(find {find_dirs} -name 'cookies.sqlite' 2>/dev/null | head -1)
-[ -z "$DB" ] && echo "ERROR=no cookies.sqlite found in {find_dirs}" && exit 1
-CP=$(mktemp) && cp "$DB" "$CP" && trap "rm -f $CP" EXIT
-TOKEN=$(sqlite3 "$CP" 'SELECT value FROM moz_cookies WHERE host='\''.reddit.com'\'' AND name='\''token_v2'\'' ORDER BY lastAccessed DESC LIMIT 1' 2>/dev/null)
-[ -z "$TOKEN" ] && echo "ERROR=no token_v2 cookie found for .reddit.com" && exit 1
-echo "TOKEN=$TOKEN"
-VERSION=$({version_bin} --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+' | head -1)
-ARCH=$(uname -m)
-echo "VERSION=$VERSION"
-echo "ARCH=$ARCH""#,
-		find_dirs = find_dirs,
-		version_bin = version_bin,
-	);
-
-	let timeout_secs = ssh_timeout();
-	let strict_checking = ssh_strict_host_key_checking();
-	let output = tokio::time::timeout(
-		std::time::Duration::from_secs(timeout_secs + 10),
-		tokio::process::Command::new("ssh")
-			.args([
-				"-i",
-				key_path,
-				"-o",
-				"BatchMode=yes",
-				"-o",
-				&format!("ConnectTimeout={timeout_secs}"),
-				"-o",
-				if strict_checking {
-					"StrictHostKeyChecking=yes"
-				} else {
-					"StrictHostKeyChecking=accept-new"
-				},
-				&format!("{user}@{host}"),
-				&remote_script,
-			])
-			.output(),
-	)
-	.await
-	.map_err(|e| format!("SSH command timed out after {timeout_secs} seconds: {e}"))?
-	.map_err(|e| format!("Failed to run ssh: {e}"))?;
-
-	let stdout = String::from_utf8_lossy(&output.stdout);
-	let stderr = String::from_utf8_lossy(&output.stderr);
-
-	if !output.status.success() {
-		// Check if stdout has an ERROR= line (from the script)
-		for line in stdout.lines() {
-			if let Some(msg) = line.strip_prefix("ERROR=") {
-				return Err(msg.to_string());
-			}
-		}
-		let code = output.status.code().unwrap_or(-1);
-		log::error!(
-			"SSH extraction (key-only) failed exit={code} stderr_len={} stderr=\"{}\" stdout_preview=\"{}\"",
-			stderr.len(),
-			stderr.replace('\n', " "),
-			stdout.lines().take(3).collect::<Vec<_>>().join(" ").chars().take(200).collect::<String>()
-		);
-		let hint = if stderr.is_empty() { String::new() } else { format!(" — {stderr}") };
-		return Err(format!("SSH command failed (exit {}){hint}", code));
-	}
-
-	// Parse key=value lines
-	let mut token_raw = String::new();
-	let mut version = String::new();
-	let mut arch = String::new();
-
-	for line in stdout.lines() {
-		if let Some(v) = line.strip_prefix("TOKEN=") {
-			token_raw = v.to_string();
-		} else if let Some(v) = line.strip_prefix("VERSION=") {
-			version = v.to_string();
-		} else if let Some(v) = line.strip_prefix("ARCH=") {
-			arch = v.to_string();
-		} else if let Some(msg) = line.strip_prefix("ERROR=") {
-			return Err(msg.to_string());
-		}
-	}
-
-	if token_raw.is_empty() {
-		return Err("No token found in SSH output".to_string());
-	}
-
-	// Decode the JWT payload to extract the bearer token
-	let bearer = decode_browser_token(&token_raw).unwrap_or_else(|| {
-		log::warn!("token_v2 could not be decoded as JWT; using raw value");
-		token_raw
-	});
-
-	// Build a Firefox-compatible UA string from the detected version and arch
-	let ua = if !version.is_empty() && !arch.is_empty() {
-		let ua_arch = match arch.as_str() {
-			"amd64" | "x86_64" => "x86_64",
-			"aarch64" | "arm64" => "aarch64",
-			"i686" | "i386" => "i686",
-			other => other,
-		};
-		let major = version.split('.').next().unwrap_or(&version);
-		format!("Mozilla/5.0 (X11; Linux {ua_arch}; rv:{version}) Gecko/20100101 Firefox/{major}.0")
-	} else {
-		String::new()
-	};
-
-	Ok((bearer, ua))
-}
-
-/// Same as ssh_extract_token but uses sshpass to supply the key passphrase (for encrypted private keys).
-/// Runs: sshpass -p passphrase ssh -i key_path -o BatchMode=no ...
-async fn ssh_extract_token_key_passphrase(host: &str, user: &str, key_path: &str, passphrase: &str, browser: &str) -> Result<(String, String), String> {
-	let (find_dirs, version_bin) = browser_script_parts(browser);
-	let remote_script = format!(
-		r#"set -e
-DB=$(find {find_dirs} -name 'cookies.sqlite' 2>/dev/null | head -1)
-[ -z "$DB" ] && echo "ERROR=no cookies.sqlite found in {find_dirs}" && exit 1
-CP=$(mktemp) && cp "$DB" "$CP" && trap "rm -f $CP" EXIT
-TOKEN=$(sqlite3 "$CP" 'SELECT value FROM moz_cookies WHERE host='\''.reddit.com'\'' AND name='\''token_v2'\'' ORDER BY lastAccessed DESC LIMIT 1' 2>/dev/null)
-[ -z "$TOKEN" ] && echo "ERROR=no token_v2 cookie found for .reddit.com" && exit 1
-echo "TOKEN=$TOKEN"
-VERSION=$({version_bin} --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+' | head -1)
-ARCH=$(uname -m)
-echo "VERSION=$VERSION"
-echo "ARCH=$ARCH""#,
-		find_dirs = find_dirs,
-		version_bin = version_bin,
-	);
-
-	// BatchMode=no so ssh will prompt for key passphrase and sshpass can supply it
-	let timeout_secs = ssh_timeout();
-	let strict_checking = ssh_strict_host_key_checking();
-	let output = tokio::time::timeout(
-		std::time::Duration::from_secs(timeout_secs + 10),
-		tokio::process::Command::new("sshpass")
-			.args([
-				"-p",
-				passphrase,
-				"ssh",
-				"-i",
-				key_path,
-				"-o",
-				"BatchMode=no",
-				"-o",
-				&format!("ConnectTimeout={timeout_secs}"),
-				"-o",
-				if strict_checking {
-					"StrictHostKeyChecking=yes"
-				} else {
-					"StrictHostKeyChecking=accept-new"
-				},
-				&format!("{user}@{host}"),
-				&remote_script,
-			])
-			.output(),
-	)
-	.await
-	.map_err(|e| format!("SSH command timed out after {timeout_secs} seconds: {e}"))?
-	.map_err(|e| format!("Failed to run sshpass/ssh: {e}. Is sshpass installed?"))?;
-
-	let stdout = String::from_utf8_lossy(&output.stdout);
-	let stderr = String::from_utf8_lossy(&output.stderr);
-
-	if !output.status.success() {
-		for line in stdout.lines() {
-			if let Some(msg) = line.strip_prefix("ERROR=") {
-				return Err(msg.to_string());
-			}
-		}
-		let code = output.status.code().unwrap_or(-1);
-		log::error!(
-			"SSH extraction (key+passphrase) failed exit={code} stderr_len={} stderr=\"{}\" stdout_preview=\"{}\"",
-			stderr.len(),
-			stderr.replace('\n', " "),
-			stdout.lines().take(3).collect::<Vec<_>>().join(" ").chars().take(200).collect::<String>()
-		);
-		let hint = if stderr.is_empty() { String::new() } else { format!(" — {stderr}") };
-		return Err(format!("SSH command failed (exit {}){hint}", code));
-	}
-
-	let mut token_raw = String::new();
-	let mut version = String::new();
-	let mut arch = String::new();
-	for line in stdout.lines() {
-		if let Some(v) = line.strip_prefix("TOKEN=") {
-			token_raw = v.to_string();
-		} else if let Some(v) = line.strip_prefix("VERSION=") {
-			version = v.to_string();
-		} else if let Some(v) = line.strip_prefix("ARCH=") {
-			arch = v.to_string();
-		} else if let Some(msg) = line.strip_prefix("ERROR=") {
-			return Err(msg.to_string());
-		}
-	}
-	if token_raw.is_empty() {
-		return Err("No token found in SSH output".to_string());
-	}
-
-	let bearer = decode_browser_token(&token_raw).unwrap_or_else(|| {
-		log::warn!("token_v2 could not be decoded as JWT; using raw value");
-		token_raw
-	});
-	let ua = if !version.is_empty() && !arch.is_empty() {
-		let ua_arch = match arch.as_str() {
-			"amd64" | "x86_64" => "x86_64",
-			"aarch64" | "arm64" => "aarch64",
-			"i686" | "i386" => "i686",
-			other => other,
-		};
-		let major = version.split('.').next().unwrap_or(&version);
-		format!("Mozilla/5.0 (X11; Linux {ua_arch}; rv:{version}) Gecko/20100101 Firefox/{major}.0")
-	} else {
-		String::new()
-	};
-	Ok((bearer, ua))
-}
-
-/// Same as ssh_extract_token but authenticates with password via sshpass.
-async fn ssh_extract_token_with_password(host: &str, user: &str, password: &str, browser: &str) -> Result<(String, String), String> {
-	let (find_dirs, version_bin) = browser_script_parts(browser);
-	let remote_script = format!(
-		r#"set -e
-DB=$(find {find_dirs} -name 'cookies.sqlite' 2>/dev/null | head -1)
-[ -z "$DB" ] && echo "ERROR=no cookies.sqlite found in {find_dirs}" && exit 1
-CP=$(mktemp) && cp "$DB" "$CP" && trap "rm -f $CP" EXIT
-TOKEN=$(sqlite3 "$CP" 'SELECT value FROM moz_cookies WHERE host='\''.reddit.com'\'' AND name='\''token_v2'\'' ORDER BY lastAccessed DESC LIMIT 1' 2>/dev/null)
-[ -z "$TOKEN" ] && echo "ERROR=no token_v2 cookie found for .reddit.com" && exit 1
-echo "TOKEN=$TOKEN"
-VERSION=$({version_bin} --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+' | head -1)
-ARCH=$(uname -m)
-echo "VERSION=$VERSION"
-echo "ARCH=$ARCH""#,
-		find_dirs = find_dirs,
-		version_bin = version_bin,
-	);
-
-	let timeout_secs = ssh_timeout();
-	let strict_checking = ssh_strict_host_key_checking();
-	let output = tokio::time::timeout(
-		std::time::Duration::from_secs(timeout_secs + 10),
-		tokio::process::Command::new("sshpass")
-			.args([
-				"-p",
-				password,
-				"ssh",
-				"-o",
-				"BatchMode=yes",
-				"-o",
-				&format!("ConnectTimeout={timeout_secs}"),
-				"-o",
-				if strict_checking {
-					"StrictHostKeyChecking=yes"
-				} else {
-					"StrictHostKeyChecking=accept-new"
-				},
-				&format!("{user}@{host}"),
-				&remote_script,
-			])
-			.output(),
-	)
-	.await
-	.map_err(|e| format!("SSH command timed out after {timeout_secs} seconds: {e}"))?
-	.map_err(|e| format!("Failed to run sshpass/ssh: {e}. Is sshpass installed?"))?;
-
-	let stdout = String::from_utf8_lossy(&output.stdout);
-	let stderr = String::from_utf8_lossy(&output.stderr);
-
-	if !output.status.success() {
-		for line in stdout.lines() {
-			if let Some(msg) = line.strip_prefix("ERROR=") {
-				return Err(msg.to_string());
-			}
-		}
-		let code = output.status.code().unwrap_or(-1);
-		log::error!(
-			"SSH extraction (password) failed exit={code} stderr_len={} stderr=\"{}\" stdout_preview=\"{}\"",
-			stderr.len(),
-			stderr.replace('\n', " "),
-			stdout.lines().take(3).collect::<Vec<_>>().join(" ").chars().take(200).collect::<String>()
-		);
-		let hint = if stderr.is_empty() { String::new() } else { format!(" — {stderr}") };
-		return Err(format!("SSH command failed (exit {}){hint}", code));
-	}
-
-	let mut token_raw = String::new();
-	let mut version = String::new();
-	let mut arch = String::new();
-	for line in stdout.lines() {
-		if let Some(v) = line.strip_prefix("TOKEN=") {
-			token_raw = v.to_string();
-		} else if let Some(v) = line.strip_prefix("VERSION=") {
-			version = v.to_string();
-		} else if let Some(v) = line.strip_prefix("ARCH=") {
-			arch = v.to_string();
-		} else if let Some(msg) = line.strip_prefix("ERROR=") {
-			return Err(msg.to_string());
-		}
-	}
-	if token_raw.is_empty() {
-		return Err("No token found in SSH output".to_string());
-	}
-
-	let bearer = decode_browser_token(&token_raw).unwrap_or_else(|| {
-		log::warn!("token_v2 could not be decoded as JWT; using raw value");
-		token_raw
-	});
-	let ua = if !version.is_empty() && !arch.is_empty() {
-		let ua_arch = match arch.as_str() {
-			"amd64" | "x86_64" => "x86_64",
-			"aarch64" | "arm64" => "aarch64",
-			"i686" | "i386" => "i686",
-			other => other,
-		};
-		let major = version.split('.').next().unwrap_or(&version);
-		format!("Mozilla/5.0 (X11; Linux {ua_arch}; rv:{version}) Gecko/20100101 Firefox/{major}.0")
-	} else {
-		String::new()
-	};
-	Ok((bearer, ua))
-}
-
-/// `GET /auth/callback` — handle Reddit's OAuth redirect, exchange the code
-/// for tokens, and set the encrypted session cookie.
 pub async fn oauth_callback(req: Request<Body>) -> Result<Response<Body>, String> {
 	let client_id = CONFIG.oauth_client_id.clone().ok_or("REDLIB_OAUTH_CLIENT_ID is not configured")?;
 	let client_secret = CONFIG.oauth_client_secret.clone().ok_or("REDLIB_OAUTH_CLIENT_SECRET is not configured")?;
@@ -1184,28 +549,28 @@ pub async fn oauth_callback(req: Request<Body>) -> Result<Response<Body>, String
 	let query = req.uri().query().unwrap_or("");
 	let params: HashMap<String, String> = url::form_urlencoded::parse(query.as_bytes()).map(|(k, v)| (k.into_owned(), v.into_owned())).collect();
 
-	// Validate CSRF state
-	let state = params.get("state").ok_or("Missing 'state' parameter in callback")?;
-	let csrf_cookie = req.cookie(csrf_cookie_name()).ok_or("Missing CSRF cookie — possible CSRF attack or cookie expired")?;
-	if state != csrf_cookie.value() {
-		return Err("CSRF state mismatch — possible CSRF attack".to_string());
+	let stored = req.cookie(csrf_cookie_name());
+	let (expected, encoded) = stored.as_ref().and_then(|c| c.value().split_once('.')).unwrap_or_default();
+	if expected.is_empty() || params.get("state").map(String::as_str) != Some(expected) {
+		return Ok(login_response(&req, Some("This sign-in link has expired. Please try again."), "/"));
 	}
-
-	// Check for OAuth error from Reddit
-	if let Some(err) = params.get("error") {
-		return Err(format!("Reddit OAuth error: {err}"));
-	}
-
-	let code = params.get("code").ok_or("Missing 'code' parameter in callback")?;
-
-	// Exchange authorization code for access + refresh tokens
-	let tokens = exchange_code(&client_id, &client_secret, code, &redirect_uri).await?;
-
-	// Fetch the username from Reddit's /api/v1/me
-	let username = fetch_username(&tokens.access_token).await.unwrap_or_else(|_| "unknown".to_string());
-	// Populate Reddit subscriptions for Feeds nav (fetch before moving tokens into session)
-	let reddit_subs: Vec<String> = client::fetch_subscribed_subreddits_with_bearer(&tokens.access_token).await.unwrap_or_default();
-
+	let back = general_purpose::URL_SAFE_NO_PAD
+		.decode(encoded)
+		.ok()
+		.and_then(|b| String::from_utf8(b).ok())
+		.unwrap_or_default();
+	let back = crate::vote::safe_return_to(&back);
+	let Some(code) = params.get("code") else {
+		let mut res = redirect(back);
+		res.remove_cookie(csrf_cookie_name().to_owned());
+		return Ok(res);
+	};
+	let Ok(tokens) = exchange_code(&client_id, &client_secret, code, &redirect_uri).await else {
+		return Ok(login_response(&req, Some("Reddit couldn’t complete sign-in. Try again or continue reading."), back));
+	};
+	let Ok(username) = fetch_username(&tokens.access_token).await else {
+		return Ok(login_response(&req, Some("Reddit couldn’t confirm the account. Try again."), back));
+	};
 	let expires_at = OffsetDateTime::now_utc().unix_timestamp() + tokens.expires_in as i64;
 
 	let session = SessionData {
@@ -1216,95 +581,64 @@ pub async fn oauth_callback(req: Request<Body>) -> Result<Response<Body>, String
 		csrf_token: Uuid::new_v4().to_string(),
 	};
 
-	let mut response = add_session_to_vault(session)?;
-
-	if !reddit_subs.is_empty() {
-		response.insert_cookie(
-			Cookie::build((subscriptions_cookie_name(), reddit_subs.join("+")))
-				.path("/")
-				.http_only(true)
-				.secure(secure_cookies())
-				.same_site(SameSite::Lax)
-				.expires(OffsetDateTime::now_utc() + Duration::weeks(4))
-				.into(),
-		);
+	let mut vault = request_vault(&req);
+	vault.add(session.clone());
+	let mut response = redirect(back);
+	if let Err(message) = persist_vault(&mut response, &vault) {
+		return Ok(login_response(&req, Some(&message), back));
 	}
-	// Clear the CSRF cookie — it's served its purpose
-	response.remove_cookie(csrf_cookie_name().to_string());
+	activate(&mut response, &session.username);
+	let subscriptions = client::fetch_subscribed_subreddits(&AuthContext::UserSession(session)).await.unwrap_or_default();
+	store_subscriptions(&req, &mut response, &subscriptions);
+	response.remove_cookie(csrf_cookie_name().to_owned());
 	Ok(response)
 }
 
-/// `POST /logout` — validate CSRF token, remove active session from vault.
-pub async fn logout(req: Request<Body>) -> Result<Response<Body>, String> {
-	// Extract auth context before consuming the body
+pub async fn account_action(mut req: Request<Body>) -> Result<Response<Body>, String> {
 	let auth = AuthContext::from_request(&req);
-
-	// Get username early before consuming the request
-	let username = auth.username().map(|s| s.to_string());
-
-	// Get session cookie before consuming request (clone to own the value)
-	let vault_cookie = req.cookie(session_cookie_name()).map(|c| c.value().to_string());
-
-	// Read and parse POST body for CSRF token (with size limit)
-	let body_bytes = hyper::body::to_bytes(req.into_body()).await.map_err(|e| e.to_string())?;
-	if body_bytes.len() > MAX_BODY_SIZE {
-		return Err("Request body too large".to_string());
+	let current = auth.username().ok_or("Sign in first.")?;
+	let mut vault = request_vault(&req);
+	let bytes = hyper::body::to_bytes(req.body_mut()).await.map_err(|e| e.to_string())?;
+	if bytes.len() > MAX_BODY_SIZE {
+		return Err("Request too large".into());
 	}
-	let form: HashMap<String, String> = url::form_urlencoded::parse(&body_bytes).map(|(k, v)| (k.into_owned(), v.into_owned())).collect();
-
-	let submitted_csrf = form.get("csrf_token").map(|s| s.as_str()).unwrap_or("");
-	validate_csrf_token(&auth, submitted_csrf)?;
-
-	// Remove active session from vault
-	if let Some(username) = username {
-		return remove_session_from_vault(&username, vault_cookie.as_deref());
+	let form: HashMap<_, _> = url::form_urlencoded::parse(&bytes).into_owned().collect();
+	validate_csrf_token(&auth, form.get("csrf_token").map(String::as_str).unwrap_or_default())?;
+	let mut res = redirect("/");
+	if req.uri().path() == "/action/sync_subscriptions" {
+		let names = client::fetch_subscribed_subreddits(&auth).await?;
+		store_subscriptions(&req, &mut res, &names);
+		return Ok(res);
 	}
-
-	let mut response = redirect(AUTH_LANDING_PATH);
-	response.remove_cookie(session_cookie_name().to_string());
-	response.remove_cookie(active_session_cookie_name().to_string());
-	response.remove_cookie(subscriptions_cookie_name().to_string());
-	Ok(response)
-}
-
-/// `POST /auth/switch` — switch to a different account in the vault.
-/// Body: username=...
-pub async fn switch_account(req: Request<Body>) -> Result<Response<Body>, String> {
-	// Get session cookie before consuming request (clone to own the value)
-	let vault_cookie = req.cookie(session_cookie_name()).map(|c| c.value().to_string());
-
-	let body_bytes = hyper::body::to_bytes(req.into_body()).await.map_err(|e| e.to_string())?;
-	if body_bytes.len() > MAX_BODY_SIZE {
-		return Err("Request body too large".to_string());
+	let target = if req.uri().path() == "/logout" {
+		current
+	} else {
+		form.get("username").ok_or("Choose an account.")?
+	};
+	if vault.get(target).is_none() {
+		return Err("This account has signed out.".into());
 	}
-	let form: HashMap<String, String> = url::form_urlencoded::parse(&body_bytes).map(|(k, v)| (k.into_owned(), v.into_owned())).collect();
-
-	let username = form.get("username").map(|s| s.as_str()).unwrap_or("");
-	if username.is_empty() {
-		return Err("Username is required".to_string());
+	let next = if req.uri().path() == "/auth/switch" {
+		Some(target)
+	} else {
+		vault.remove(target);
+		persist_vault(&mut res, &vault)?;
+		if current == target {
+			vault.active_session().map(|s| s.username.as_str())
+		} else {
+			Some(current)
+		}
+	};
+	activate(&mut res, next.unwrap_or_default());
+	if next != Some(current) {
+		let names = if let Some(session) = next.and_then(|name| vault.get(name)) {
+			client::fetch_subscribed_subreddits(&AuthContext::UserSession(session.clone())).await.unwrap_or_default()
+		} else {
+			vec![]
+		};
+		store_subscriptions(&req, &mut res, &names);
 	}
-
-	switch_active_session(username, vault_cookie.as_deref())
-}
-
-/// `POST /auth/remove` — remove a specific account from the vault.
-/// Body: username=...
-pub async fn remove_account(req: Request<Body>) -> Result<Response<Body>, String> {
-	// Get session cookie before consuming request (clone to own the value)
-	let vault_cookie = req.cookie(session_cookie_name()).map(|c| c.value().to_string());
-
-	let body_bytes = hyper::body::to_bytes(req.into_body()).await.map_err(|e| e.to_string())?;
-	if body_bytes.len() > MAX_BODY_SIZE {
-		return Err("Request body too large".to_string());
-	}
-	let form: HashMap<String, String> = url::form_urlencoded::parse(&body_bytes).map(|(k, v)| (k.into_owned(), v.into_owned())).collect();
-
-	let username = form.get("username").map(|s| s.as_str()).unwrap_or("");
-	if username.is_empty() {
-		return Err("Username is required".to_string());
-	}
-
-	remove_session_from_vault(username, vault_cookie.as_deref())
+	Ok(res)
 }
 
 // ----- Reddit API helpers -----
@@ -1339,10 +673,7 @@ async fn exchange_code(client_id: &str, client_secret: &str, code: &str, redirec
 
 	if !resp.status().is_success() {
 		let status = resp.status();
-		let bytes = hyper::body::to_bytes(resp.into_body()).await.unwrap_or_default();
-		// Log the full Reddit error server-side, return a generic message to the client
-		// to avoid leaking OAuth details (client ID, scope info, etc.) in error responses.
-		log::error!("OAuth token exchange failed: HTTP {status} — {}", String::from_utf8_lossy(&bytes));
+		log::warn!("OAuth token exchange failed with {status}");
 		return Err("Authentication failed — could not obtain access token from Reddit".to_string());
 	}
 
@@ -1407,31 +738,68 @@ pub async fn refresh_access_token(refresh_token: &str) -> Result<(String, i64), 
 	Ok((new_token, expires_at))
 }
 
-/// `POST /action/sync_subscriptions` — re-fetch the user's Reddit subscriptions
-/// from `/subreddits/mine/subscriber` and refresh the subscriptions cookie.
-pub async fn sync_subscriptions(req: Request<Body>) -> Result<Response<Body>, String> {
-	let auth = AuthContext::from_request(&req);
-	if !auth.is_authenticated() {
-		return Err("Not logged in".to_string());
+#[cfg(test)]
+mod account_tests {
+	use super::*;
+	fn account(name: &str) -> SessionData {
+		SessionData {
+			username: name.into(),
+			access_token: "initial".into(),
+			refresh_token: "test".into(),
+			expires_at: 0,
+			csrf_token: format!("test-{name}"),
+		}
 	}
 
-	let subs = client::fetch_subscribed_subreddits(&auth).await.unwrap_or_default();
-
-	let back = req.headers().get("Referer").and_then(|v| v.to_str().ok()).unwrap_or("/").to_string();
-
-	let mut response = crate::utils::redirect(&back);
-
-	if !subs.is_empty() {
-		response.insert_cookie(
-			Cookie::build((subscriptions_cookie_name(), subs.join("+")))
-				.path("/")
-				.http_only(true)
-				.secure(secure_cookies())
-				.same_site(SameSite::Lax)
-				.expires(OffsetDateTime::now_utc() + Duration::weeks(4))
-				.into(),
-		);
+	fn request() -> Request<Body> {
+		let mut vault = SessionVault::new();
+		vault.add(account("first"));
+		vault.add(account("second"));
+		Request::builder()
+			.header(
+				"cookie",
+				format!("{}={}; {}=second", session_cookie_name(), encrypt_vault(&vault).unwrap(), active_session_cookie_name()),
+			)
+			.body(Body::empty())
+			.unwrap()
 	}
 
-	Ok(response)
+	#[test]
+	fn refresh_keeps_both_accounts() {
+		let req = request();
+		let mut data = AuthContext::from_request(&req).session_data().unwrap().clone();
+		assert_eq!(data.username, "second");
+		data.access_token = "changed".into();
+		let mut res = Response::new(Body::empty());
+		update_session_cookie(&mut res, &data);
+		commit_refresh(&mut res, req.headers());
+		let cookie = res.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap();
+		let vault = decrypt_vault(cookie.split_once('=').unwrap().1).unwrap();
+		assert_eq!(vault.get("first").unwrap().access_token, "initial");
+		assert_eq!(vault.get("second").unwrap().access_token, "changed");
+	}
+
+	#[tokio::test]
+	async fn switch_requires_valid_csrf() {
+		let mut req = request();
+		*req.uri_mut() = "/auth/switch".parse().unwrap();
+		*req.body_mut() = Body::from("username=first");
+		assert!(account_action(req).await.is_err());
+	}
+
+	#[test]
+	fn subscriptions_cross_cookie_boundaries() {
+		let names = (0..425).map(|i| format!("community{i}")).collect::<Vec<_>>();
+		let mut res = Response::new(Body::empty());
+		store_subscriptions(&request(), &mut res, &names);
+		let cookies = res
+			.headers()
+			.get_all("set-cookie")
+			.iter()
+			.map(|s| s.to_str().unwrap().split(';').next().unwrap())
+			.collect::<Vec<_>>()
+			.join("; ");
+		let req = Request::builder().header("cookie", cookies).body(Body::empty()).unwrap();
+		assert_eq!(account_subscriptions(&req), names);
+	}
 }

@@ -11,11 +11,13 @@ pub fn ensure_sid(req: &Request<Body>, res: &mut Response<Body>) -> Option<Strin
 	if !local_state_enabled() {
 		return None;
 	}
-	if let Some(c) = req.cookie("rl_sid") {
+	let auth = crate::auth::AuthContext::from_request(req);
+	let name = auth.username().map(|user| format!("rl_sid_{user}")).unwrap_or_else(|| "rl_sid".into());
+	if let Some(c) = req.cookie(&name) {
 		return Some(c.value().to_string());
 	}
 	let sid = uuid::Uuid::new_v4().to_string();
-	let cookie = Cookie::build(("rl_sid", sid.clone()))
+	let cookie = Cookie::build((name, sid.clone()))
 		.path("/")
 		.http_only(true)
 		.secure(true)

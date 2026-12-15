@@ -2,8 +2,8 @@
 
 use crate::{config, utils};
 // CRATES
-use crate::auth::{secure_cookies, subscriptions_cookie_name, AuthContext};
-use crate::client::{authed_post, fetch_subscribed_subreddits, json};
+use crate::auth::AuthContext;
+use crate::client::{authed_post, json};
 use crate::server::{RequestExt, ResponseExt};
 use crate::utils::{
 	catch_random, error, filter_media_only, filter_posts, filter_posts_by_content, filter_read_posts, format_num, format_url, get_filter_domains, get_filter_flairs,
@@ -192,7 +192,7 @@ pub async fn community(req: Request<Body>) -> Result<Response<Body>, String> {
 	// Build Reddit API path
 	let root = req.uri().path() == "/";
 	let query = req.uri().query().unwrap_or_default().to_string();
-	let subscribed = setting(&req, "subscriptions");
+	let subscribed = Preferences::new(&req).subscriptions.join("+");
 	let front_page = setting(&req, "front_page");
 	let remove_default_feeds = setting(&req, "remove_default_feeds") == "on";
 	let post_sort = req.cookie("post_sort").map_or_else(|| "hot".to_string(), |c| c.value().to_string());
@@ -576,10 +576,16 @@ pub async fn subscriptions_filters(req: Request<Body>) -> Result<Response<Body>,
 		format!("/r/{sub}")
 	};
 
-	let mut response = redirect(&path);
-
-	// If sub_list is empty remove all subscriptions cookies, otherwise update them and remove old ones
-	if sub_list.is_empty() {
+	let mut response = redirect(crate::vote::safe_return_to(&path));
+	if auth.is_authenticated() {
+		for (sr, subscribe) in &reddit_actions {
+			let action = if *subscribe { "sub" } else { "unsub" };
+			let body = format!("action={action}&sr_name={}", percent_encoding::utf8_percent_encode(sr, percent_encoding::NON_ALPHANUMERIC));
+			let (_, refreshed) = authed_post("/api/subscribe".to_owned(), body, &auth).await?;
+			if let Some(session) = refreshed { crate::auth::update_session_cookie(&mut response, &session); }
+		}
+		if !reddit_actions.is_empty() { crate::auth::store_subscriptions(&req, &mut response, &sub_list); }
+	} else if sub_list.is_empty() {
 		// Remove subscriptions cookie
 		response.remove_cookie("subscriptions".to_string());
 
@@ -672,29 +678,6 @@ pub async fn subscriptions_filters(req: Request<Body>) -> Result<Response<Body>,
 
 			// Increment filters cookie number
 			filters_number_to_delete_from += 1;
-		}
-	}
-
-	// When logged in, sync subscribe/unsubscribe to Reddit and refresh reddit_subscriptions cookie for Feeds nav
-	if auth.is_authenticated() && !reddit_actions.is_empty() {
-		for (sr, is_sub) in reddit_actions {
-			let action = if is_sub { "sub" } else { "unsub" };
-			let body_str = format!("action={}&sr={}", action, percent_encoding::utf8_percent_encode(&sr, percent_encoding::NON_ALPHANUMERIC));
-			let _ = authed_post("/api/subscribe".to_string(), body_str, &auth).await;
-		}
-		if let Ok(subs) = fetch_subscribed_subreddits(&auth).await {
-			if subs.is_empty() {
-				response.remove_cookie(subscriptions_cookie_name().to_string());
-			} else {
-				response.insert_cookie(
-					Cookie::build((subscriptions_cookie_name(), subs.join("+")))
-						.path("/")
-						.http_only(true)
-						.secure(secure_cookies())
-						.expires(OffsetDateTime::now_utc() + Duration::weeks(52))
-						.into(),
-				);
-			}
 		}
 	}
 

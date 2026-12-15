@@ -47,7 +47,7 @@
 				<a href="/r/popular">Popular</a>
 				<a href="/r/all">All</a>
 			{% endif %}
-			<p>SUBSCRIPTIONS{% if prefs.logged_in %}<form action="/action/sync_subscriptions" method="POST" style="display:inline;margin-left:auto;"><button type="submit" class="feed_sync_btn" title="Re-sync from Reddit">↻</button></form>{% endif %}</p>
+			<p>SUBSCRIPTIONS{% if prefs.logged_in %}<form action="/action/sync_subscriptions" method="POST" style="display:inline;margin-left:auto;"><input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}"><button type="submit" class="feed_sync_btn" title="Re-sync from Reddit">↻</button></form>{% endif %}</p>
 			{% for sub in prefs.subscriptions %}
 				<span class="feed_sub_row">
 					<a href="/r/{{ sub }}" {% if sub == current %}class="selected"{% endif %}>{{ sub }}</a>

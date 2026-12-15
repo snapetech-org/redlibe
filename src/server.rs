@@ -283,7 +283,8 @@ impl ResponseExt for Response<Body> {
 	}
 
 	fn remove_cookie(&mut self, name: String) {
-		let removal_cookie = Cookie::build(name).path("/").http_only(true).expires(OffsetDateTime::now_utc());
+		let secure = name.starts_with("__Host-");
+		let removal_cookie = Cookie::build(name).secure(secure).path("/").http_only(true).expires(OffsetDateTime::now_utc());
 		if let Ok(val) = header::HeaderValue::from_str(&removal_cookie.to_string()) {
 			self.headers_mut().append("Set-Cookie", val);
 		}
@@ -410,6 +411,7 @@ impl Server {
 							async move {
 								match func.await {
 									Ok(mut res) => {
+										crate::auth::commit_refresh(&mut res, &req_headers);
 										if action && res.status().is_redirection() {
 											if let Some(target) = res.headers().get(header::LOCATION).cloned() {
 												*res.status_mut() = hyper::StatusCode::NO_CONTENT;

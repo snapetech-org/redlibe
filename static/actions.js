@@ -168,3 +168,10 @@
 		}
 	});
 })();
+
+// Resume the same discussion after either granting or declining sign-in.
+for (const link of document.querySelectorAll('a[href="/login"]')) {
+	if (location.pathname !== "/login" && !location.pathname.startsWith("/auth/")) {
+		link.href = "/login?return_to=" + encodeURIComponent(location.pathname + location.search + location.hash);
+	}
+}

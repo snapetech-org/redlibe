@@ -418,24 +418,16 @@ async fn main() {
 
 	// --- redlib-extended: Auth, voting, REST API ---
 
-	// Auth: login page, Reddit OAuth flow, SSH browser import, logout
+	// Auth: login page, Reddit OAuth flow, logout
 	app.at("/login").get(|r| auth::login_page(r).boxed());
 	app
 		.at("/login/reddit")
 		.get(|_| async { Ok(redirect("/login")) }.boxed())
 		.post(|r| auth::login_reddit(r).boxed());
-	app
-		.at("/login/ssh-import")
-		.get(|_| async { Ok(redirect("/login")) }.boxed())
-		.post(|r| auth::login_ssh_import(r).boxed());
-	app
-		.at("/login/local-import")
-		.get(|_| async { Ok(redirect("/login")) }.boxed())
-		.post(|r| auth::login_local_import(r).boxed());
 	app.at("/auth/callback").get(|r| auth::oauth_callback(r).boxed());
-	app.at("/logout").post(|r| auth::logout(r).boxed());
-	app.at("/auth/switch").post(|r| auth::switch_account(r).boxed());
-	app.at("/auth/remove").post(|r| auth::remove_account(r).boxed());
+	app.at("/logout").post(|r| auth::account_action(r).boxed());
+	app.at("/auth/switch").post(|r| auth::account_action(r).boxed());
+	app.at("/auth/remove").post(|r| auth::account_action(r).boxed());
 
 	// Voting, save/unsave, comment reply
 	app.at("/vote").post(|r| vote::submit(r).boxed());
@@ -470,7 +462,7 @@ async fn main() {
 	app.at("/action/archive").post(|r| smart_feed::action_archive(r).boxed());
 	app.at("/action/unarchive").post(|r| smart_feed::action_unarchive(r).boxed());
 	app.at("/action/open").get(|r| smart_feed::action_open(r).boxed());
-	app.at("/action/sync_subscriptions").post(|r| crate::auth::sync_subscriptions(r).boxed());
+	app.at("/action/sync_subscriptions").post(|r| crate::auth::account_action(r).boxed());
 
 	// Channel management + cluster view + mutes + saved
 	app
