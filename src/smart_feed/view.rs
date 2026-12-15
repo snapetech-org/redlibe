@@ -219,7 +219,9 @@ pub async fn view(req: Request<Body>) -> Result<Response<Body>, String> {
 		Ok(data) => data,
 		Err(message) => return crate::utils::error(req, &message).await,
 	};
-	if let Some(s) = refreshed { crate::auth::update_session_cookie(&mut res, &s); }
+	if let Some(s) = refreshed {
+		crate::auth::update_session_cookie(&mut res, &s);
+	}
 
 	// Cache post metadata (for saved posts view) — fire and forget
 	if local_state_enabled() {
@@ -281,8 +283,12 @@ pub async fn view(req: Request<Body>) -> Result<Response<Body>, String> {
 	let hidden = crate::utils::get_filters(&req);
 	let device_read = crate::utils::get_read_ids(&req);
 	for p in posts {
-		if hidden.contains(&p.community) || hidden.contains(&format!("u_{}", p.author.name)) { continue; }
-		if p.nsfw && prefs.show_nsfw != "on" { continue; }
+		if hidden.contains(&p.community) || hidden.contains(&format!("u_{}", p.author.name)) {
+			continue;
+		}
+		if p.nsfw && prefs.show_nsfw != "on" {
+			continue;
+		}
 		// Skip archived posts unless explicitly viewing archived filter
 		if archived_set.contains(&p.id) && filter != "archived" {
 			continue;
@@ -312,7 +318,9 @@ pub async fn view(req: Request<Body>) -> Result<Response<Body>, String> {
 
 		let is_read = if super::has_storage() {
 			read_map.get(&p.id).copied().unwrap_or(false)
-		} else { device_read.contains(&format!("t3_{}", p.id)) };
+		} else {
+			device_read.contains(&format!("t3_{}", p.id))
+		};
 		let is_saved = saved_map.get(&p.id).copied().unwrap_or(false);
 		let is_archived = archived_set.contains(&p.id);
 
@@ -394,7 +402,11 @@ pub async fn view(req: Request<Body>) -> Result<Response<Body>, String> {
 		}
 	}
 
-	let csrf_tok = if super::has_storage() { csrf::ensure_csrf_cookie(&req, &mut res) } else { String::new() };
+	let csrf_tok = if super::has_storage() {
+		csrf::ensure_csrf_cookie(&req, &mut res)
+	} else {
+		String::new()
+	};
 	let body = FeedTemplate {
 		channel_slug,
 		channel_title,

@@ -443,12 +443,17 @@ impl Server {
 										Ok(res)
 									}
 									Err(msg) if action => {
-										let feedback = if msg.starts_with("Reddit: ") { msg }
-										else if msg.contains("429") { "Too many requests. Wait a minute, then try again.".into() }
-										else if msg.contains("403") { "This action isn’t allowed here. Check the community rules.".into() }
-										else if msg.contains("401") || msg.contains("expired") || msg.contains("logged in") || msg.contains("CSRF") {
+										let feedback = if msg.starts_with("Reddit: ") {
+											msg
+										} else if msg.contains("429") {
+											"Too many requests. Wait a minute, then try again.".into()
+										} else if msg.contains("403") {
+											"This action isn’t allowed here. Check the community rules.".into()
+										} else if msg.contains("401") || msg.contains("expired") || msg.contains("logged in") || msg.contains("CSRF") {
 											"Your session has changed. Sign in again and retry.".into()
-										} else { "Couldn’t confirm this change. Check your connection and try again.".into() };
+										} else {
+											"Couldn’t confirm this change. Check your connection and try again.".into()
+										};
 										new_boilerplate(def_headers, req_headers, 422, Body::from(feedback)).await
 									}
 									Err(msg) => new_boilerplate(def_headers, req_headers, 500, if is_head { Body::empty() } else { Body::from(msg) }).await,

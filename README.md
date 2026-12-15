@@ -27,7 +27,7 @@ To try the reading and account paths without live access, use the [disposable br
 
 ## Accounts and storage
 
-Sign-in uses Reddit OAuth. The web app never needs a browser profile, machine address or SSH key. Redlibe stores encrypted session data in a browser cookie. The operator holds the encryption secret and handles requests. Use a trusted instance and a separate browser profile on shared computers.
+Sign-in uses Reddit OAuth, or an existing browser session imported over SSH from a Firefox or LibreWolf profile on a machine you control. Redlibe stores encrypted session data in a browser cookie. The operator holds the encryption secret and handles requests. Use a trusted instance and a separate browser profile on shared computers.
 
 Bookmarks on the device, optional server bookmarks and Reddit saves have separate controls. Offline mode stores the application shell and makes guest bookmark links searchable. Opening an original discussion needs a connection. Export your bookmarks before switching browsers or hosts.
 

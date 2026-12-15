@@ -837,8 +837,9 @@ async fn authed_json_with_bearer(path: String, quarantine: bool, bearer: &str) -
 	if status == hyper::StatusCode::UNAUTHORIZED {
 		return Ok((serde_json::json!({"error":401,"message":"Unauthorized"}), None));
 	}
-	if !status.is_success() { return Err(format!("Reddit returned {status}.")); }
-
+	if !status.is_success() {
+		return Err(format!("Reddit returned {status}."));
+	}
 
 	let body_bytes: Vec<u8> = match response.headers().get(header::CONTENT_ENCODING).and_then(|v| v.to_str().ok()) {
 		Some("gzip") => {
@@ -879,15 +880,19 @@ pub async fn fetch_subscribed_subreddits(auth: &AuthContext) -> Result<Vec<Strin
 	loop {
 		let path = format!("/subreddits/mine/subscriber.json?limit=100&raw_json=1{cursor}");
 		let (json, refreshed) = authed_json(path, false, &current).await?;
-		if let Some(session) = refreshed { current = AuthContext::UserSession(session); }
+		if let Some(session) = refreshed {
+			current = AuthContext::UserSession(session);
+		}
 		let children = json["data"]["children"].as_array().ok_or("Reddit did not return communities.")?;
 		result.extend(children.iter().filter_map(|c| c["data"]["display_name"].as_str()).map(str::to_owned));
 		let Some(next) = json["data"]["after"].as_str().filter(|v| !v.is_empty()) else { break };
-		if !seen.insert(next.to_owned()) || seen.len() > 250 { return Err("Community sync did not finish.".into()); }
+		if !seen.insert(next.to_owned()) || seen.len() > 250 {
+			return Err("Community sync did not finish.".into());
+		}
 		cursor = format!("&after={}", percent_encoding::utf8_percent_encode(next, percent_encoding::NON_ALPHANUMERIC));
 	}
 	result.sort_by_key(|s| s.to_lowercase());
-	result.dedup_by(|a,b| a.eq_ignore_ascii_case(b));
+	result.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
 	Ok(result)
 }
 

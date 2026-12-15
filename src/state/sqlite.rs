@@ -342,10 +342,17 @@ impl SqliteStore {
 			let mut conn = pool.get().map_err(|e| e.to_string())?;
 			let tx = conn.transaction().map_err(|e| e.to_string())?;
 			tx.execute("DELETE FROM channel_visit WHERE user_key = ?1", [&user_key]).map_err(|e| e.to_string())?;
-			tx.execute("DELETE FROM post_state WHERE user_key = ?1 AND saved_at IS NULL AND is_archived = 0", [&user_key]).map_err(|e| e.to_string())?;
-			tx.execute("UPDATE post_state SET is_read = 0, first_seen_at = COALESCE(saved_at,0), last_seen_at = COALESCE(saved_at,0) WHERE user_key = ?1", [&user_key]).map_err(|e| e.to_string())?;
+			tx.execute("DELETE FROM post_state WHERE user_key = ?1 AND saved_at IS NULL AND is_archived = 0", [&user_key])
+				.map_err(|e| e.to_string())?;
+			tx.execute(
+				"UPDATE post_state SET is_read = 0, first_seen_at = COALESCE(saved_at,0), last_seen_at = COALESCE(saved_at,0) WHERE user_key = ?1",
+				[&user_key],
+			)
+			.map_err(|e| e.to_string())?;
 			tx.commit().map_err(|e| e.to_string())
-		}).await.map_err(|e| e.to_string())?
+		})
+		.await
+		.map_err(|e| e.to_string())?
 	}
 
 	pub async fn mark_all_read(&self, user_key: &str) -> Result<usize, String> {
@@ -936,20 +943,28 @@ mod activity_tests {
 		{
 			let conn = pool.get().unwrap();
 			migrate(&conn).unwrap();
-			conn.execute_batch("INSERT INTO user_session VALUES ('first',1,1), ('other',1,1);
+			conn
+				.execute_batch(
+					"INSERT INTO user_session VALUES ('first',1,1), ('other',1,1);
 			INSERT INTO post_state(user_key,post_id,first_seen_at,last_seen_at,is_read,saved_at) VALUES
 			('first','read',1,2,1,NULL), ('first','keep',1,2,1,2), ('other','read',1,2,1,NULL);
-			INSERT INTO channel_visit VALUES ('first','home',1), ('other','home',1);").unwrap();
+			INSERT INTO channel_visit VALUES ('first','home',1), ('other','home',1);",
+				)
+				.unwrap();
 		}
 		let store = SqliteStore { pool };
 		store.clear_activity("first").await.unwrap();
 		store.clear_activity("first").await.unwrap();
-		assert_eq!(store.get_last_visit("first","home").await.unwrap(), None);
-		assert_eq!(store.get_last_visit("other","home").await.unwrap(), Some(1));
+		assert_eq!(store.get_last_visit("first", "home").await.unwrap(), None);
+		assert_eq!(store.get_last_visit("other", "home").await.unwrap(), Some(1));
 		let conn = store.pool.get().unwrap();
-		let count = |condition:&str| conn.query_row(&format!("SELECT COUNT(*) FROM post_state WHERE {condition}"), [], |r| r.get::<_,i64>(0)).unwrap();
-		assert_eq!(count("user_key='first'"),1);
-		assert_eq!(count("user_key='first' AND saved_at=2 AND is_read=0"),1);
-		assert_eq!(count("user_key='other' AND is_read=1"),1);
+		let count = |condition: &str| {
+			conn
+				.query_row(&format!("SELECT COUNT(*) FROM post_state WHERE {condition}"), [], |r| r.get::<_, i64>(0))
+				.unwrap()
+		};
+		assert_eq!(count("user_key='first'"), 1);
+		assert_eq!(count("user_key='first' AND saved_at=2 AND is_read=0"), 1);
+		assert_eq!(count("user_key='other' AND is_read=1"), 1);
 	}
 }

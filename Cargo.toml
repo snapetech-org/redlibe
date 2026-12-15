@@ -67,6 +67,8 @@ aes-gcm = "0.10"
 rand = "0.8"
 hkdf = "0.13"
 sha2 = "0.11"
+# redlib-extended: tilde expansion for SSH key paths
+shellexpand = "3.1"
 rusqlite = { version = "0.32.1", features = ["bundled"] }
 r2d2 = "0.8.10"
 r2d2_sqlite = "0.25.0"

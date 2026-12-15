@@ -1,5 +1,7 @@
+use arc_swap::ArcSwap;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::{env::var, fs::read_to_string, sync::LazyLock};
 
 /// This is the local static that is initialized at runtime (technically at
@@ -14,12 +16,33 @@ pub const DEFAULT_PUSHSHIFT_FRONTEND: &str = "undelete.pullpush.io";
 /// Override with the `REDLIB_USER_AGENT` environment variable.
 pub const DEFAULT_USER_AGENT: &str = "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0";
 
-/// Use the configured application identity for registered clients.
+/// Runtime-overridable User-Agent. Set by the SSH import flow to match the
+/// remote browser's exact UA. Takes priority over `REDLIB_USER_AGENT` and the
+/// compiled-in default. Initialized to an empty string (= not set).
+pub static RUNTIME_USER_AGENT: LazyLock<ArcSwap<String>> = LazyLock::new(|| ArcSwap::from_pointee(String::new()));
+
+/// Returns the effective outbound User-Agent string. Priority:
+/// 1. `RUNTIME_USER_AGENT` (set at runtime by SSH import)
+/// 2. registered-client identity (`Redlibe/<version>`) when OAuth is configured
+/// 3. `REDLIB_USER_AGENT` env/config
+/// 4. `DEFAULT_USER_AGENT`
 pub fn get_user_agent() -> String {
+	let runtime = RUNTIME_USER_AGENT.load();
+	if !runtime.is_empty() {
+		return (**runtime).clone();
+	}
 	if CONFIG.oauth_client_id.is_some() {
-		return CONFIG.user_agent.clone().unwrap_or_else(|| concat!("Redlibe/", env!("CARGO_PKG_VERSION"), " (+https://github.com/snapetech-org/redlibe)").to_owned());
+		return CONFIG
+			.user_agent
+			.clone()
+			.unwrap_or_else(|| concat!("Redlibe/", env!("CARGO_PKG_VERSION"), " (+https://github.com/snapetech-org/redlibe)").to_owned());
 	}
 	CONFIG.user_agent.clone().unwrap_or_else(|| DEFAULT_USER_AGENT.to_string())
+}
+
+/// Override the outbound User-Agent at runtime (e.g. after SSH import).
+pub fn set_runtime_user_agent(ua: String) {
+	RUNTIME_USER_AGENT.store(Arc::new(ua));
 }
 
 /// Stores the configuration parsed from the environment variables and the
@@ -158,6 +181,31 @@ pub struct Config {
 	#[serde(rename = "REDLIB_DB_PATH", skip_serializing)]
 	pub(crate) db_path: Option<String>,
 
+	// --- SSH browser-token import (redlib-extended) ---
+	/// SSH hostname (or alias) of the machine running the browser whose session
+	/// to import. Pre-fills the login page form. Default: `kspld0`.
+	#[serde(rename = "REDLIB_SSH_HOST")]
+	pub(crate) ssh_host: Option<String>,
+
+	/// SSH username on the remote machine. Default: `keith`.
+	#[serde(rename = "REDLIB_SSH_USER")]
+	pub(crate) ssh_user: Option<String>,
+
+	/// Path to the SSH identity file used for the import connection.
+	/// Default: `~/.ssh/id_ed25519`.
+	#[serde(rename = "REDLIB_SSH_KEY", skip_serializing)]
+	pub(crate) ssh_key: Option<String>,
+
+	/// SSH connection timeout in seconds. Default: `15`.
+	#[serde(rename = "REDLIB_SSH_TIMEOUT")]
+	pub(crate) ssh_timeout: Option<String>,
+
+	/// Whether to verify SSH host keys. When disabled (default), new hosts are
+	/// automatically added to known_hosts. When enabled, strict host key checking
+	/// is used — the host must already be in known_hosts or connection will fail.
+	/// Default: `false` (accept-new).
+	#[serde(rename = "REDLIB_SSH_STRICT_HOST_KEY_CHECKING")]
+	pub(crate) ssh_strict_host_key_checking: Option<String>,
 }
 
 impl Config {
@@ -223,6 +271,11 @@ impl Config {
 			secure_cookies: parse("REDLIB_SECURE_COOKIES"),
 			enable_local_state: parse("REDLIB_ENABLE_LOCAL_STATE"),
 			db_path: parse("REDLIB_DB_PATH"),
+			ssh_host: parse("REDLIB_SSH_HOST"),
+			ssh_user: parse("REDLIB_SSH_USER"),
+			ssh_key: parse("REDLIB_SSH_KEY"),
+			ssh_timeout: parse("REDLIB_SSH_TIMEOUT"),
+			ssh_strict_host_key_checking: parse("REDLIB_SSH_STRICT_HOST_KEY_CHECKING"),
 		}
 	}
 }
@@ -295,6 +348,11 @@ fn get_setting_from_config(name: &str, config: &Config) -> Option<String> {
 		"REDLIB_SECURE_COOKIES" => config.secure_cookies.clone(),
 		"REDLIB_ENABLE_LOCAL_STATE" => config.enable_local_state.clone(),
 		"REDLIB_DB_PATH" => config.db_path.clone(),
+		"REDLIB_SSH_HOST" => config.ssh_host.clone(),
+		"REDLIB_SSH_USER" => config.ssh_user.clone(),
+		"REDLIB_SSH_KEY" => config.ssh_key.clone(),
+		"REDLIB_SSH_TIMEOUT" => config.ssh_timeout.clone(),
+		"REDLIB_SSH_STRICT_HOST_KEY_CHECKING" => config.ssh_strict_host_key_checking.clone(),
 		_ => None,
 	}
 }

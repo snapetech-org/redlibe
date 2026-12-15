@@ -59,11 +59,14 @@ const assert = require("node:assert/strict");
 		const meta = await (await p.request.get(url(1,"/info.json"))).json();
 		assert.equal(meta.package_name,"Redlibe");
 		assert(!("config" in meta));
-		assert.equal(await p.locator('[action*="import"]').count(),0);
-		for (const kind of ["local","ssh"]) {
+		assert(await p.locator('[action="/login/ssh-import"]').count()>=1);
+		for (const kind of ["local"]) {
 			const resp = await p.request.post(url(1,"/login/"+kind+"-import"));
 			assert.equal(resp.status(),404);
 		}
+		const sshMissing = await p.request.post(url(1,"/login/ssh-import"),{form:{ssh_host:"test",ssh_user:"test"},maxRedirects:0});
+		assert.equal(sshMissing.status(),200);
+		assert.match(await sshMissing.text(),/SSH private key or an SSH password/);
 		// Intercept the authorization page before any traffic leaves the browser.
 		const login = await p.request.post(url(1,"/login/reddit"),{form:{return_to:"/saved?from=reply"},maxRedirects:0});
 		const consent = new URL(login.headers().location);
@@ -77,7 +80,7 @@ const assert = require("node:assert/strict");
 		assert.equal((await p.request.get(url(4,"/"))).status(),503);
 		await open(4,"/saved");
 		await open(4,"/settings");
-		console.log("Login, cancelled consent, disabled import routes and missing provider passed");
+		console.log("Login, cancelled consent, SSH import form and missing provider passed");
 		for (const viewport of [{width:390,height:844}, {width:820,height:1180}]) {
 			await page({viewport, hasTouch:true, isMobile:true});
 			await open(2,"/");

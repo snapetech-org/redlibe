@@ -29,7 +29,7 @@ use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
 
 use crate::client;
-use crate::config::CONFIG;
+use crate::config::{set_runtime_user_agent, CONFIG};
 use crate::server::{RequestExt, ResponseExt};
 use crate::utils::{redirect, template, Preferences};
 
@@ -43,6 +43,16 @@ struct LoginPage<'a> {
 	error: Option<&'a str>,
 	enabled: bool,
 	return_to: String,
+	ssh_host: String,
+	ssh_user: String,
+}
+
+/// Holds path to a temporary private key file; removes it on drop.
+struct TempKeyFile(std::path::PathBuf);
+impl Drop for TempKeyFile {
+	fn drop(&mut self) {
+		let _ = std::fs::remove_file(&self.0);
+	}
 }
 
 const MAX_BODY_SIZE: usize = 16 * 1024;
@@ -479,7 +489,9 @@ pub fn validate_csrf_token(auth: &AuthContext, submitted: &str) -> Result<(), St
 // ----- OAuth routes -----
 
 fn has_required_scopes(grant: &str) -> bool {
-	OAUTH_SCOPES.split_ascii_whitespace().all(|required| grant.split_ascii_whitespace().any(|scope| scope == required || scope == "*"))
+	OAUTH_SCOPES
+		.split_ascii_whitespace()
+		.all(|required| grant.split_ascii_whitespace().any(|scope| scope == required || scope == "*"))
 }
 
 pub fn oauth_available() -> bool {
@@ -495,6 +507,8 @@ fn login_response(req: &Request<Body>, error: Option<&str>, return_to: &str) -> 
 		error,
 		enabled: oauth_available(),
 		return_to: crate::vote::safe_return_to(return_to).to_owned(),
+		ssh_host: CONFIG.ssh_host.clone().unwrap_or_else(|| "kspld0".to_string()),
+		ssh_user: CONFIG.ssh_user.clone().unwrap_or_else(|| "keith".to_string()),
 	})
 }
 
@@ -513,7 +527,7 @@ pub async fn login_reddit(mut req: Request<Body>) -> Result<Response<Body>, Stri
 	if body.len() > MAX_BODY_SIZE {
 		return Err("Request too large".to_owned());
 	}
-	let safety = url::form_urlencoded::parse(&body).any(|(k,v)| k == "safety" && v == "on");
+	let safety = url::form_urlencoded::parse(&body).any(|(k, v)| k == "safety" && v == "on");
 	let scopes = if safety { format!("{OAUTH_SCOPES} report account") } else { OAUTH_SCOPES.to_owned() };
 	let back = url::form_urlencoded::parse(&body)
 		.find(|(k, _)| k == "return_to")
@@ -577,7 +591,11 @@ pub async fn oauth_callback(req: Request<Body>) -> Result<Response<Body>, String
 		return Ok(login_response(&req, Some("Reddit couldn’t complete sign-in. Try again or continue reading."), back));
 	};
 	if !has_required_scopes(&tokens.scope) {
-		return Ok(login_response(&req, Some("Reddit did not grant all requested permissions. Continue as a guest or try again."), back));
+		return Ok(login_response(
+			&req,
+			Some("Reddit did not grant all requested permissions. Continue as a guest or try again."),
+			back,
+		));
 	}
 	let Ok(username) = fetch_username(&tokens.access_token).await else {
 		return Ok(login_response(&req, Some("Reddit couldn’t confirm the account. Try again."), back));
@@ -590,7 +608,7 @@ pub async fn oauth_callback(req: Request<Body>) -> Result<Response<Body>, String
 		username,
 		expires_at,
 		csrf_token: Uuid::new_v4().to_string(),
-		safety_controls: ["account","report"].iter().all(|required| tokens.scope.split_ascii_whitespace().any(|s| s == *required)),
+		safety_controls: ["account", "report"].iter().all(|required| tokens.scope.split_ascii_whitespace().any(|s| s == *required)),
 	};
 
 	let mut vault = request_vault(&req);
@@ -754,6 +772,400 @@ pub async fn refresh_access_token(refresh_token: &str) -> Result<(String, i64), 
 	let expires_at = OffsetDateTime::now_utc().unix_timestamp() + expires_in;
 
 	Ok((new_token, expires_at))
+}
+
+// ----- SSH browser-token import (redlib-extended) -----
+
+/// Returns the SSH connection timeout in seconds. Default: 15.
+fn ssh_timeout() -> u64 {
+	CONFIG.ssh_timeout.as_deref().and_then(|v| v.parse().ok()).unwrap_or(15)
+}
+
+/// Returns whether strict SSH host key checking is enabled.
+/// When disabled (default), new hosts are automatically added to known_hosts.
+/// When enabled, the host must already be in known_hosts.
+fn ssh_strict_host_key_checking() -> bool {
+	CONFIG
+		.ssh_strict_host_key_checking
+		.as_deref()
+		.map(|v| v.eq_ignore_ascii_case("on") || v == "1" || v.eq_ignore_ascii_case("true"))
+		.unwrap_or(false)
+}
+
+/// Attempt to decode a browser-exported Reddit `token_v2` JWT and extract
+/// the bearer token from the payload.
+///
+/// Reddit's `token_v2` cookie is a JWT whose payload contains an `access_token`
+/// field (or `token` in some client builds). If the input is not a valid JWT,
+/// `None` is returned so callers can fall back to treating it as raw.
+pub fn decode_browser_token(raw: &str) -> Option<String> {
+	// JWT format: header.payload.signature — we only need the payload
+	let parts: Vec<&str> = raw.splitn(3, '.').collect();
+	if parts.len() < 2 {
+		return None;
+	}
+	// Base64url-decode the payload (no padding required by base64url)
+	let payload_bytes = general_purpose::URL_SAFE_NO_PAD.decode(parts[1]).ok()?;
+	let payload: serde_json::Value = serde_json::from_slice(&payload_bytes).ok()?;
+
+	// Try common field names used by Reddit's various client builds
+	for field in &["access_token", "token", "accessToken"] {
+		if let Some(tok) = payload[field].as_str().filter(|s| !s.is_empty()) {
+			return Some(tok.to_string());
+		}
+	}
+	None
+}
+
+/// Returns `(find_dirs, version_bin)` for the remote shell script based on
+/// the browser choice. "auto" searches all known Firefox-based profile dirs.
+fn browser_script_parts(browser: &str) -> (&'static str, &'static str) {
+	match browser {
+		"firefox" => ("~/.mozilla/firefox ~/.var/app/org.mozilla.firefox/.mozilla/firefox", "firefox"),
+		"librewolf" => (
+			// LibreWolf may be at ~/.librewolf (traditional) or ~/.config/librewolf/librewolf (XDG/packaged)
+			"~/.librewolf ~/.config/librewolf/librewolf ~/.var/app/io.gitlab.librewolf-community/.librewolf",
+			"librewolf",
+		),
+		// auto: try all known paths for both browsers
+		_ => (
+			"~/.librewolf ~/.config/librewolf/librewolf ~/.mozilla/firefox \
+~/.var/app/io.gitlab.librewolf-community/.librewolf ~/.var/app/org.mozilla.firefox/.mozilla/firefox",
+			"librewolf 2>/dev/null || firefox",
+		),
+	}
+}
+
+/// Build the remote shell script that copies cookies.sqlite to a temp file,
+/// extracts the `token_v2` cookie for `.reddit.com`, and reports the browser
+/// version and architecture. Shared by all three SSH extraction variants.
+fn remote_extraction_script(find_dirs: &str, version_bin: &str) -> String {
+	format!(
+		r#"set -e
+DB=$(find {find_dirs} -name 'cookies.sqlite' 2>/dev/null | head -1)
+[ -z "$DB" ] && echo "ERROR=no cookies.sqlite found in {find_dirs}" && exit 1
+CP=$(mktemp) && cp "$DB" "$CP" && trap "rm -f $CP" EXIT
+TOKEN=$(sqlite3 "$CP" 'SELECT value FROM moz_cookies WHERE host='\''.reddit.com'\'' AND name='\''token_v2'\'' ORDER BY lastAccessed DESC LIMIT 1' 2>/dev/null)
+[ -z "$TOKEN" ] && echo "ERROR=no token_v2 cookie found for .reddit.com" && exit 1
+echo "TOKEN=$TOKEN"
+VERSION=$({version_bin} --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+' | head -1)
+ARCH=$(uname -m)
+echo "VERSION=$VERSION"
+echo "ARCH=$ARCH""#,
+		find_dirs = find_dirs,
+		version_bin = version_bin,
+	)
+}
+
+/// Parse `TOKEN=`/`VERSION=`/`ARCH=`/`ERROR=` lines from the remote script's
+/// stdout and build the final `(bearer_token, user_agent)` pair.
+fn parse_extraction_output(stdout: &str) -> Result<(String, String), String> {
+	let mut token_raw = String::new();
+	let mut version = String::new();
+	let mut arch = String::new();
+
+	for line in stdout.lines() {
+		if let Some(v) = line.strip_prefix("TOKEN=") {
+			token_raw = v.to_string();
+		} else if let Some(v) = line.strip_prefix("VERSION=") {
+			version = v.to_string();
+		} else if let Some(v) = line.strip_prefix("ARCH=") {
+			arch = v.to_string();
+		} else if let Some(msg) = line.strip_prefix("ERROR=") {
+			return Err(msg.to_string());
+		}
+	}
+
+	if token_raw.is_empty() {
+		return Err("No token found in SSH output".to_string());
+	}
+
+	// Decode the JWT payload to extract the bearer token
+	let bearer = decode_browser_token(&token_raw).unwrap_or_else(|| {
+		log::warn!("token_v2 could not be decoded as JWT; using raw value");
+		token_raw
+	});
+
+	// Build a Firefox-compatible UA string from the detected version and arch
+	let ua = if !version.is_empty() && !arch.is_empty() {
+		let ua_arch = match arch.as_str() {
+			"amd64" | "x86_64" => "x86_64",
+			"aarch64" | "arm64" => "aarch64",
+			"i686" | "i386" => "i686",
+			other => other,
+		};
+		let major = version.split('.').next().unwrap_or(&version);
+		format!("Mozilla/5.0 (X11; Linux {ua_arch}; rv:{version}) Gecko/20100101 Firefox/{major}.0")
+	} else {
+		String::new()
+	};
+
+	Ok((bearer, ua))
+}
+
+/// Run the remote extraction script over SSH. `extra_args` are inserted before
+/// the ssh target (used for sshpass wrapping and BatchMode selection).
+async fn run_ssh_extraction(host: &str, user: &str, extra_args: &[&str], key_path: Option<&str>, remote_script: &str, label: &str) -> Result<(String, String), String> {
+	let timeout_secs = ssh_timeout();
+	let strict_checking = ssh_strict_host_key_checking();
+	let mut args: Vec<String> = extra_args.iter().map(|s| (*s).to_string()).collect();
+	if let Some(kp) = key_path {
+		args.extend(["-i".to_string(), kp.to_string()]);
+	}
+	args.extend([
+		"-o".to_string(),
+		"BatchMode=yes".to_string(),
+		"-o".to_string(),
+		format!("ConnectTimeout={timeout_secs}"),
+		"-o".to_string(),
+		if strict_checking {
+			"StrictHostKeyChecking=yes".to_string()
+		} else {
+			"StrictHostKeyChecking=accept-new".to_string()
+		},
+		format!("{user}@{host}"),
+		remote_script.to_string(),
+	]);
+
+	let use_sshpass = extra_args.first().map(|s| *s == "sshpass").unwrap_or(false);
+	let mut cmd = if use_sshpass {
+		let mut c = tokio::process::Command::new("sshpass");
+		c.args(&args);
+		c
+	} else {
+		let mut c = tokio::process::Command::new("ssh");
+		c.args(&args);
+		c
+	};
+
+	let output = tokio::time::timeout(std::time::Duration::from_secs(timeout_secs + 10), cmd.output())
+		.await
+		.map_err(|e| format!("SSH command timed out after {timeout_secs} seconds: {e}"))?
+		.map_err(|e| {
+			if use_sshpass {
+				format!("Failed to run sshpass/ssh: {e}. Is sshpass installed?")
+			} else {
+				format!("Failed to run ssh: {e}")
+			}
+		})?;
+
+	let stdout = String::from_utf8_lossy(&output.stdout);
+	let stderr = String::from_utf8_lossy(&output.stderr);
+
+	if !output.status.success() {
+		for line in stdout.lines() {
+			if let Some(msg) = line.strip_prefix("ERROR=") {
+				return Err(msg.to_string());
+			}
+		}
+		let code = output.status.code().unwrap_or(-1);
+		log::error!(
+			"SSH extraction ({label}) failed exit={code} stderr_len={} stderr=\"{}\" stdout_preview=\"{}\"",
+			stderr.len(),
+			stderr.replace('\n', " "),
+			stdout.lines().take(3).collect::<Vec<_>>().join(" ").chars().take(200).collect::<String>()
+		);
+		let hint = if stderr.is_empty() { String::new() } else { format!(" — {stderr}") };
+		return Err(format!("SSH command failed (exit {}){hint}", code));
+	}
+
+	parse_extraction_output(&stdout)
+}
+
+/// Extract a Reddit bearer token and build a matching Firefox User-Agent by
+/// SSHing to the remote machine with key auth and querying its browser
+/// cookies.sqlite via sqlite3. Returns `(bearer_token, user_agent_string)`.
+async fn ssh_extract_token(host: &str, user: &str, key_path: &str, browser: &str) -> Result<(String, String), String> {
+	let (find_dirs, version_bin) = browser_script_parts(browser);
+	let script = remote_extraction_script(find_dirs, version_bin);
+	run_ssh_extraction(host, user, &[], Some(key_path), &script, "key-only").await
+}
+
+/// Same as ssh_extract_token but uses sshpass to supply the key passphrase
+/// (for encrypted private keys). BatchMode=no so ssh prompts and sshpass answers.
+async fn ssh_extract_token_key_passphrase(host: &str, user: &str, key_path: &str, passphrase: &str, browser: &str) -> Result<(String, String), String> {
+	let (find_dirs, version_bin) = browser_script_parts(browser);
+	let script = remote_extraction_script(find_dirs, version_bin);
+	run_ssh_extraction(host, user, &["sshpass", "-p", passphrase], Some(key_path), &script, "key+passphrase").await
+}
+
+/// Same as ssh_extract_token but authenticates with password via sshpass.
+async fn ssh_extract_token_with_password(host: &str, user: &str, password: &str, browser: &str) -> Result<(String, String), String> {
+	let (find_dirs, version_bin) = browser_script_parts(browser);
+	let script = remote_extraction_script(find_dirs, version_bin);
+	run_ssh_extraction(host, user, &["sshpass", "-p", password], None, &script, "password").await
+}
+
+/// Complete a browser-token import login: confirm the account via
+/// `/api/v1/me`, pin the runtime User-Agent to the remote browser's exact UA,
+/// and store the session in the encrypted vault cookie.
+async fn complete_browser_import_login(req: &Request<Body>, bearer_token: String, user_agent: Option<String>, return_to: &str) -> Result<Response<Body>, String> {
+	let return_to = crate::vote::safe_return_to(return_to).to_owned();
+	if let Some(ua) = user_agent.filter(|s| !s.is_empty()) {
+		set_runtime_user_agent(ua);
+	}
+	let username = match fetch_username(&bearer_token).await {
+		Ok(name) => name,
+		Err(e) => {
+			log::warn!("SSH import: could not confirm account via /api/v1/me: {e}");
+			return Ok(login_response(
+				req,
+				Some("Imported the session but Reddit could not confirm the account. Try again."),
+				&return_to,
+			));
+		}
+	};
+
+	let session = SessionData {
+		access_token: bearer_token,
+		refresh_token: String::new(),
+		username,
+		expires_at: OffsetDateTime::now_utc().unix_timestamp() + 6 * 3600,
+		csrf_token: Uuid::new_v4().to_string(),
+		safety_controls: false,
+	};
+
+	let mut vault = request_vault(req);
+	vault.add(session.clone());
+	let mut response = redirect(&return_to);
+	if let Err(message) = persist_vault(&mut response, &vault) {
+		return Ok(login_response(req, Some(&message), &return_to));
+	}
+	crate::settings::expire_activity(req, &mut response);
+	activate(&mut response, &session.username);
+	let subscriptions = client::fetch_subscribed_subreddits(&AuthContext::UserSession(session)).await.unwrap_or_default();
+	store_subscriptions(req, &mut response, &subscriptions);
+	Ok(response)
+}
+
+/// `POST /login/ssh-import` — extract a Reddit bearer token from a Firefox or
+/// LibreWolf installation on a remote machine via SSH and sqlite3.
+///
+/// Form fields: `ssh_host`, `ssh_user`, `browser` (auto | firefox | librewolf),
+/// optional `ssh_private_key` and `ssh_password`. Reads cookies.sqlite on the
+/// remote, decodes the token_v2 JWT, detects the browser version/arch for a
+/// matching User-Agent, then creates a session in the vault.
+pub async fn login_ssh_import(mut req: Request<Body>) -> Result<Response<Body>, String> {
+	let return_to = crate::utils::param(&req.uri().to_string(), "return_to").unwrap_or_else(|| "/".into());
+	let body_bytes = hyper::body::to_bytes(req.body_mut()).await.map_err(|e| e.to_string())?;
+	if body_bytes.len() > MAX_BODY_SIZE {
+		return Ok(login_response(&req, Some("Request body too large"), &return_to));
+	}
+	let form: HashMap<String, String> = url::form_urlencoded::parse(&body_bytes).map(|(k, v)| (k.into_owned(), v.into_owned())).collect();
+
+	let ssh_host = form
+		.get("ssh_host")
+		.map(|s| s.trim().to_string())
+		.filter(|s| !s.is_empty())
+		.unwrap_or_else(|| CONFIG.ssh_host.clone().unwrap_or_else(|| "kspld0".to_string()));
+	let ssh_user = form
+		.get("ssh_user")
+		.map(|s| s.trim().to_string())
+		.filter(|s| !s.is_empty())
+		.unwrap_or_else(|| CONFIG.ssh_user.clone().unwrap_or_else(|| "keith".to_string()));
+	let browser = form.get("browser").map(|s| s.as_str()).unwrap_or("auto");
+
+	// Validate ssh_host and ssh_user to prevent injection (used as CLI args, not shell strings)
+	if !ssh_host.chars().all(|c| c.is_alphanumeric() || c == '.' || c == '-' || c == '_') {
+		return Ok(login_response(
+			&req,
+			Some("Invalid SSH host — only alphanumeric, dots, hyphens, underscores allowed"),
+			&return_to,
+		));
+	}
+	if !ssh_user.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '-') {
+		return Ok(login_response(&req, Some("Invalid SSH user — only alphanumeric, underscores, hyphens allowed"), &return_to));
+	}
+
+	let has_pasted_key = form.get("ssh_private_key").map(|s| !s.trim().is_empty()).unwrap_or(false);
+	let ssh_password = form.get("ssh_password").map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+	let has_config_key = CONFIG.ssh_key.as_ref().map(|k| !k.trim().is_empty()).unwrap_or(false);
+	if !has_pasted_key && ssh_password.is_none() && !has_config_key {
+		return Ok(login_response(&req, Some("Provide either an SSH private key or an SSH password (or both)."), &return_to));
+	}
+
+	// Use pasted private key from form if provided; otherwise we'll use password or config key
+	let (key_path_opt, _temp_guard) = if let Some(pasted) = form.get("ssh_private_key").map(|s| s.trim()) {
+		if pasted.is_empty() {
+			(None, None)
+		} else {
+			// Normalize for OpenSSH: strip BOM, CRLF -> LF, ensure trailing newline (avoids "error in libcrypto")
+			let normalized = pasted.strip_prefix('\u{feff}').unwrap_or(pasted).replace("\r\n", "\n").replace('\r', "\n");
+			let normalized = if normalized.ends_with('\n') { normalized } else { format!("{normalized}\n") };
+			// Detect public key paste (one line starting with "ssh-rsa " or "ssh-ed25519 ") — SSH needs the private key to connect
+			if normalized.starts_with("ssh-rsa ") || normalized.starts_with("ssh-ed25519 ") {
+				if normalized.lines().count() <= 1 {
+					return Ok(login_response(
+						&req,
+						Some("You pasted a public key (the one-line .pub file). SSH login requires your private key: open the file without .pub (e.g. ~/.ssh/id_ed25519) and paste its full contents (starts with -----BEGIN ... PRIVATE KEY-----)."),
+						&return_to,
+					));
+				}
+			}
+			let temp_dir = std::env::temp_dir();
+			let path = temp_dir.join(format!("redlib_ssh_{}.key", Uuid::new_v4()));
+			if std::fs::write(&path, normalized).is_err() {
+				return Ok(login_response(&req, Some("Could not write temporary key file"), &return_to));
+			}
+			#[cfg(unix)]
+			{
+				use std::os::unix::fs::PermissionsExt;
+				if std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).is_err() {
+					let _ = std::fs::remove_file(&path);
+					return Ok(login_response(&req, Some("Could not set key file permissions"), &return_to));
+				}
+			}
+			let path_str = path.to_string_lossy().into_owned();
+			(Some(path_str), Some(TempKeyFile(path)))
+		}
+	} else {
+		(None, None)
+	};
+
+	// If no pasted key, use config key path only when password not provided (so key-only from server config)
+	let key_path_opt = if key_path_opt.is_some() {
+		key_path_opt
+	} else if ssh_password.is_none() {
+		let k = CONFIG.ssh_key.clone().unwrap_or_else(|| "~/.ssh/id_ed25519".to_string());
+		Some(shellexpand::tilde(&k).into_owned())
+	} else {
+		None
+	};
+
+	// Run the extraction: key+passphrase when both provided, else key-only, else password-only
+	let result = match (key_path_opt.as_ref(), ssh_password.as_ref()) {
+		(Some(kp), Some(pass)) => {
+			log::info!("SSH import: using key auth with passphrase");
+			ssh_extract_token_key_passphrase(&ssh_host, &ssh_user, kp, pass, browser).await
+		}
+		(Some(kp), None) => {
+			log::info!("SSH import: using key-only auth");
+			ssh_extract_token(&ssh_host, &ssh_user, kp, browser).await
+		}
+		(None, Some(pass)) => {
+			log::info!("SSH import: using password auth");
+			ssh_extract_token_with_password(&ssh_host, &ssh_user, pass, browser).await
+		}
+		(None, None) => {
+			return Ok(login_response(&req, Some("Provide either an SSH private key or an SSH password (or both)."), &return_to));
+		}
+	};
+
+	match result {
+		Err(e) => {
+			let msg = if e.contains("Load key") && (e.contains("libcrypto") || e.contains("Permission denied (publickey)")) {
+				format!(
+					"SSH extraction failed: {e} \
+					— Use your private key (starts with -----BEGIN ... PRIVATE KEY-----), not the public key. \
+					If the key is passphrase-protected, enter the passphrase in the password field.",
+				)
+			} else {
+				format!("SSH extraction failed: {e}")
+			};
+			Ok(login_response(&req, Some(&msg), &return_to))
+		}
+		Ok((bearer_token, user_agent)) => complete_browser_import_login(&req, bearer_token, Some(user_agent), &return_to).await,
+	}
 }
 
 #[cfg(test)]

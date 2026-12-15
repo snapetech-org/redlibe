@@ -12,10 +12,45 @@
 		<p class="helper">Optional. Reddit asks for account access to block users. You can mute people in this browser without it.</p>
 		<button class="submit" type="submit">Continue with Reddit</button>
 	</form>
-	<p>Redlibe holds your session in an encrypted cookie. Your device bookmarks stay separate from Reddit.</p>
 	{% else %}
 	<p>Reddit sign-in is unavailable on this server. You can still manage your device bookmarks.</p>
 	{% endif %}
+
+	<div class="login_card">
+		<h2>Import from a browser session</h2>
+		<p class="login_card_desc">Already signed in to Reddit in Firefox or LibreWolf? Import that session instead of going through OAuth. The server reads the <code>token_v2</code> cookie from the browser’s profile over SSH.</p>
+		<form method="post" action="/login/ssh-import" id="ssh_import_form">
+			<input name="return_to" type="hidden" value="{{ return_to }}">
+			<div class="login_field">
+				<label for="ssh_host">Host</label>
+				<input id="ssh_host" name="ssh_host" type="text" value="{{ ssh_host }}" autocomplete="off" required>
+				<p class="login_field_hint">Machine running the browser, reachable over SSH.</p>
+			</div>
+			<div class="login_field">
+				<label for="ssh_user">User</label>
+				<input id="ssh_user" name="ssh_user" type="text" value="{{ ssh_user }}" autocomplete="off" required>
+			</div>
+			<fieldset class="login_field" id="login_options">
+				<legend>Browser</legend>
+				<label class="login_field_radio"><input type="radio" name="browser" value="auto" checked> Auto-detect</label>
+				<label class="login_field_radio"><input type="radio" name="browser" value="firefox"> Firefox</label>
+				<label class="login_field_radio"><input type="radio" name="browser" value="librewolf"> LibreWolf</label>
+			</fieldset>
+			<div class="login_field">
+				<label for="ssh_private_key">SSH private key <span class="login_field_hint">(optional)</span></label>
+				<textarea id="ssh_private_key" name="ssh_private_key" rows="4" placeholder="Paste your SSH private key here"></textarea>
+				<p class="login_field_hint">Paste the full contents of your private key file (not the .pub). Leave empty to use the server’s default key or a password.</p>
+			</div>
+			<div class="login_field">
+				<label for="ssh_password">SSH password <span class="login_field_hint">(optional)</span></label>
+				<input id="ssh_password" name="ssh_password" type="password" autocomplete="current-password">
+				<p class="login_field_hint">Used as the key passphrase when a private key is provided, or for password login otherwise.</p>
+			</div>
+			<button class="submit" type="submit">Import browser session</button>
+		</form>
+	</div>
+
+	<p>Redlibe holds your session in an encrypted cookie. Your device bookmarks stay separate from Reddit.</p>
 	<a href="{{ return_to }}">Continue reading</a>
 	<a href="/saved">Open Saved</a>
 </section>

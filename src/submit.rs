@@ -122,8 +122,10 @@ pub async fn post(req: Request<Body>) -> Result<Response<Body>, String> {
 		}
 	}
 	let return_to = form.get("return_to").map(|s| s.as_str()).unwrap_or("/");
-	let redirect_url = json.and_then(|j| j.get("data"))
-		.and_then(|d| d.get("url")).and_then(|u| u.as_str())
+	let redirect_url = json
+		.and_then(|j| j.get("data"))
+		.and_then(|d| d.get("url"))
+		.and_then(|u| u.as_str())
 		.and_then(|u| url::Url::parse(u).ok())
 		.filter(|u| matches!(u.host_str(), Some("reddit.com" | "www.reddit.com" | "old.reddit.com")))
 		.map(|u| crate::vote::safe_return_to(u.path()).to_owned())

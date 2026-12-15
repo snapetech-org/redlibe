@@ -924,7 +924,9 @@ pub fn get_filters(req: &Request<Body>) -> HashSet<String> {
 
 /// Gets a `HashSet` of read post fullnames (e.g. t3_abc123) from the cookie in the given `Request`.
 pub fn get_read_ids(req: &Request<Body>) -> HashSet<String> {
-	if setting(req, "history") == "off" { return HashSet::new(); }
+	if setting(req, "history") == "off" {
+		return HashSet::new();
+	}
 	setting(req, "read_ids")
 		.split(',')
 		.map(|s| s.trim())
@@ -1077,7 +1079,9 @@ pub fn saved_searches_cookie_value_after_unsave_raw(current: &str, query: &str) 
 }
 
 pub fn get_recent_searches(req: &Request<Body>) -> Vec<String> {
-	if setting(req, "history") == "off" { return Vec::new(); }
+	if setting(req, "history") == "off" {
+		return Vec::new();
+	}
 	let raw = setting(req, "recent_searches");
 	raw
 		.split('\n')
@@ -1109,7 +1113,9 @@ pub fn recent_searches_cookie_value(req: &Request<Body>, new_query: &str) -> Str
 
 /// Gets the set of user-collapsed comment fullnames (t1_xxx) from cookie.
 pub fn get_collapsed_comment_ids(req: &Request<Body>) -> HashSet<String> {
-	if setting(req, "history") == "off" { return HashSet::new(); }
+	if setting(req, "history") == "off" {
+		return HashSet::new();
+	}
 	setting(req, "collapsed_comment_ids")
 		.split(',')
 		.map(|s| s.trim())
@@ -1780,7 +1786,9 @@ pub fn redirect(path: &str) -> Response<Body> {
 pub async fn error(req: Request<Body>, msg: &str) -> Result<Response<Body>, String> {
 	error!("Error page rendered: {}", msg.split('|').next().unwrap_or_default());
 	let url = req.uri().to_string();
-	let is_upstream_failure = msg.contains("unavailable") || msg.contains("Reddit returned") || msg.contains("Failed to parse page JSON data")
+	let is_upstream_failure = msg.contains("unavailable")
+		|| msg.contains("Reddit returned")
+		|| msg.contains("Failed to parse page JSON data")
 		|| msg.contains("Couldn't send request to Reddit")
 		|| msg.contains("Reddit rate limit exceeded")
 		|| msg.contains("temporarily failing repeatedly")

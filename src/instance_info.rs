@@ -250,7 +250,10 @@ mod privacy_tests {
 			db_path: value(),
 			..Config::default()
 		};
-		let instance = InstanceInfo { config, ..InstanceInfo::default() };
+		let instance = InstanceInfo {
+			config,
+			..InstanceInfo::default()
+		};
 		let json = serde_json::to_value(&instance).unwrap();
 		assert!(json.get("config").is_none());
 		assert!(json.get("git_commit").is_some());

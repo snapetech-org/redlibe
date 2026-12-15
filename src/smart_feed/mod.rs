@@ -27,7 +27,6 @@ pub use view::view;
 
 mod view;
 
-
 pub fn has_storage() -> bool {
 	session::local_state_enabled() && matches!(&*crate::state::STATE, crate::state::State::Sqlite(_))
 }

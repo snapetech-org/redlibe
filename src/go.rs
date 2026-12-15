@@ -19,7 +19,10 @@ struct LibraryTemplate {
 }
 
 pub async fn library(req: Request<Body>) -> Result<Response<Body>, String> {
-	Ok(template(&LibraryTemplate { prefs: Preferences::new(&req), url: "/saved".into() }))
+	Ok(template(&LibraryTemplate {
+		prefs: Preferences::new(&req),
+		url: "/saved".into(),
+	}))
 }
 
 /// GET /go?r=subname → redirect to /r/subname. GET /go → show "Go to subreddit" form.

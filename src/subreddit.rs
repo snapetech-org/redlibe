@@ -404,7 +404,9 @@ fn chunk_read_ids(ids: &[String]) -> Vec<String> {
 
 /// POST /mark-read: body ids=t3_xxx,t3_yyy — merge with existing read_ids and set cookies.
 pub async fn mark_read(mut req: Request<Body>) -> Result<Response<Body>, String> {
-	if setting(&req, "history") == "off" { return Ok(Response::builder().status(204).body(Body::empty()).unwrap_or_default()); }
+	if setting(&req, "history") == "off" {
+		return Ok(Response::builder().status(204).body(Body::empty()).unwrap_or_default());
+	}
 	let existing = get_read_ids(&req);
 	let mut old_numbered_count = 1;
 	while req.cookie(&format!("read_ids{old_numbered_count}")).is_some() {
@@ -419,7 +421,10 @@ pub async fn mark_read(mut req: Request<Body>) -> Result<Response<Body>, String>
 	let new_ids: std::collections::HashSet<String> = ids_param
 		.split(',')
 		.map(|s| s.trim())
-		.filter(|s| s.strip_prefix("t3_").is_some_and(|id| !id.is_empty() && id.len() < 20 && id.bytes().all(|b| b.is_ascii_alphanumeric())))
+		.filter(|s| {
+			s.strip_prefix("t3_")
+				.is_some_and(|id| !id.is_empty() && id.len() < 20 && id.bytes().all(|b| b.is_ascii_alphanumeric()))
+		})
 		.map(String::from)
 		.collect();
 	if new_ids.is_empty() {
@@ -428,7 +433,12 @@ pub async fn mark_read(mut req: Request<Body>) -> Result<Response<Body>, String>
 	}
 	// Keep a bounded, most-recent-first history so requests stay small.
 	let mut ids_list: Vec<String> = new_ids.iter().cloned().collect();
-	ids_list.extend(setting(&req, "read_ids").split(',').filter(|id| existing.contains(*id) && !new_ids.contains(*id)).map(str::to_owned));
+	ids_list.extend(
+		setting(&req, "read_ids")
+			.split(',')
+			.filter(|id| existing.contains(*id) && !new_ids.contains(*id))
+			.map(str::to_owned),
+	);
 	ids_list.truncate(120);
 	let chunks = chunk_read_ids(&ids_list);
 	let num_chunks = chunks.len();
@@ -489,7 +499,10 @@ pub fn join_until_size_limit<T: std::fmt::Display>(vec: &[T]) -> Vec<std::string
 pub async fn subscriptions_filters(mut req: Request<Body>) -> Result<Response<Body>, String> {
 	let sub = req.param("sub").unwrap_or_default();
 	let action = [req.uri().path().trim_end_matches('/').rsplit('/').next().unwrap_or_default().to_owned()];
-	if sub.split('+').any(|name| name.is_empty() || name.len() > 32 || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')) {
+	if sub
+		.split('+')
+		.any(|name| name.is_empty() || name.len() > 32 || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'))
+	{
 		return Err("Enter a valid community name.".into());
 	}
 
@@ -513,9 +526,13 @@ pub async fn subscriptions_filters(mut req: Request<Body>) -> Result<Response<Bo
 	let following = action[0] == "subscribe";
 	if following || action[0] == "unsubscribe" {
 		let body = hyper::body::to_bytes(req.body_mut()).await.map_err(|e| e.to_string())?;
-		if body.len() > 16384 { return Err("Request too large".into()); }
-		let token = url::form_urlencoded::parse(&body).find(|(key,_)| key == "csrf_token").map(|(_,v)| v).unwrap_or_default();
-		if !auth.is_authenticated() && !token.is_empty() { return Err("Session expired".into()); }
+		if body.len() > 16384 {
+			return Err("Request too large".into());
+		}
+		let token = url::form_urlencoded::parse(&body).find(|(key, _)| key == "csrf_token").map(|(_, v)| v).unwrap_or_default();
+		if !auth.is_authenticated() && !token.is_empty() {
+			return Err("Session expired".into());
+		}
 		crate::auth::validate_csrf_token(&auth, &token)?;
 	}
 
@@ -529,8 +546,13 @@ pub async fn subscriptions_filters(mut req: Request<Body>) -> Result<Response<Bo
 			} else {
 				json(path, true).await?
 			};
-			display["data"]["display_name"].as_str().filter(|n| n.eq_ignore_ascii_case(part)).ok_or("Community unavailable")?
-		} else { part };
+			display["data"]["display_name"]
+				.as_str()
+				.filter(|n| n.eq_ignore_ascii_case(part))
+				.ok_or("Community unavailable")?
+		} else {
+			part
+		};
 
 		// Modify sub list based on action
 		if action.contains(&"subscribe".to_string()) && !sub_list.iter().any(|s| s.eq_ignore_ascii_case(part)) {
@@ -561,10 +583,16 @@ pub async fn subscriptions_filters(mut req: Request<Body>) -> Result<Response<Bo
 	// check for redirect parameter if unsubscribing/unfiltering from outside sidebar
 	let local_return = if action[0] == "filter" {
 		let bytes = hyper::body::to_bytes(req.body_mut()).await.map_err(|e| e.to_string())?;
-		if bytes.len() > 16384 { return Err("Request too large".into()); }
-		url::form_urlencoded::parse(&bytes).find(|(k,_)| k == "return_to").map(|(_,v)| v.into_owned())
-	} else { None };
-	let path = if let Some(path) = local_return { path } else if let Some(redirect_path) = param(&format!("?{query}"), "redirect") {
+		if bytes.len() > 16384 {
+			return Err("Request too large".into());
+		}
+		url::form_urlencoded::parse(&bytes).find(|(k, _)| k == "return_to").map(|(_, v)| v.into_owned())
+	} else {
+		None
+	};
+	let path = if let Some(path) = local_return {
+		path
+	} else if let Some(redirect_path) = param(&format!("?{query}"), "redirect") {
 		format!("/{redirect_path}")
 	} else {
 		format!("/r/{sub}")
@@ -576,9 +604,13 @@ pub async fn subscriptions_filters(mut req: Request<Body>) -> Result<Response<Bo
 			let action = if *subscribe { "sub" } else { "unsub" };
 			let body = format!("action={action}&sr_name={}", percent_encoding::utf8_percent_encode(sr, percent_encoding::NON_ALPHANUMERIC));
 			let (_, refreshed) = authed_post("/api/subscribe".to_owned(), body, &auth).await?;
-			if let Some(session) = refreshed { crate::auth::update_session_cookie(&mut response, &session); }
+			if let Some(session) = refreshed {
+				crate::auth::update_session_cookie(&mut response, &session);
+			}
 		}
-		if !reddit_actions.is_empty() { crate::auth::store_subscriptions(&req, &mut response, &sub_list); }
+		if !reddit_actions.is_empty() {
+			crate::auth::store_subscriptions(&req, &mut response, &sub_list);
+		}
 	} else if sub_list.is_empty() {
 		// Remove subscriptions cookie
 		response.remove_cookie("subscriptions".to_string());

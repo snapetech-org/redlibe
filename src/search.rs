@@ -204,7 +204,9 @@ pub async fn find(req: Request<Body>) -> Result<Response<Body>, String> {
 						);
 					}
 				}
-				if let Some(s) = refreshed { crate::auth::update_session_cookie(&mut res, &s); }
+				if let Some(s) = refreshed {
+					crate::auth::update_session_cookie(&mut res, &s);
+				}
 				Ok(res)
 			}
 			Err(msg) => {
@@ -221,7 +223,10 @@ pub async fn find(req: Request<Body>) -> Result<Response<Body>, String> {
 
 async fn search_subreddits(q: &str, typed: &str) -> Vec<Subreddit> {
 	let limit = if typed == "sr_user" { "50" } else { "3" };
-	let subreddit_search_path = format!("/subreddits/search.json?q={}&limit={limit}", percent_encoding::utf8_percent_encode(q, percent_encoding::NON_ALPHANUMERIC));
+	let subreddit_search_path = format!(
+		"/subreddits/search.json?q={}&limit={limit}",
+		percent_encoding::utf8_percent_encode(q, percent_encoding::NON_ALPHANUMERIC)
+	);
 
 	// Send a request to the url
 	json(subreddit_search_path, false).await.unwrap_or_default()["data"]["children"]

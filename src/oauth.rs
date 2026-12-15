@@ -70,14 +70,18 @@ async fn registered_access() -> Result<OauthResponse, AuthError> {
 	let id = config.oauth_client_id.as_deref().filter(|v| !v.trim().is_empty()).ok_or_else(unavailable)?;
 	let secret = config.oauth_client_secret.as_deref().filter(|v| !v.trim().is_empty()).ok_or_else(unavailable)?;
 	let basic = general_purpose::STANDARD.encode(format!("{id}:{secret}"));
-	let request = Request::builder().method(Method::POST)
+	let request = Request::builder()
+		.method(Method::POST)
 		.uri("https://www.reddit.com/api/v1/access_token")
 		.header("Authorization", format!("Basic {basic}"))
 		.header("User-Agent", crate::config::get_user_agent())
 		.header("Content-Type", "application/x-www-form-urlencoded")
-		.body(Body::from("grant_type=client_credentials")).map_err(|_| unavailable())?;
+		.body(Body::from("grant_type=client_credentials"))
+		.map_err(|_| unavailable())?;
 	let response = CLIENT.request(request).await?;
-	if !response.status().is_success() { return Err(unavailable()); }
+	if !response.status().is_success() {
+		return Err(unavailable());
+	}
 	let value: serde_json::Value = serde_json::from_slice(&hyper::body::to_bytes(response.into_body()).await?)?;
 	Ok(OauthResponse {
 		token: value["access_token"].as_str().filter(|v| !v.is_empty()).ok_or_else(unavailable)?.into(),
@@ -85,7 +89,6 @@ async fn registered_access() -> Result<OauthResponse, AuthError> {
 		additional_headers: HashMap::new(),
 	})
 }
-
 
 #[derive(Debug, Clone)]
 pub struct Oauth {
@@ -114,7 +117,11 @@ impl Oauth {
 				return client;
 			}
 			warn!("Registered feed access is unavailable. Saved and Settings remain available.");
-			return Self { backend, headers_map: HashMap::new(), expires_in: 180 };
+			return Self {
+				backend,
+				headers_map: HashMap::new(),
+				expires_in: 180,
+			};
 		}
 		// Existing deployments without a registration retain their current read backend.
 		let backend = OauthBackendImpl::GenericWeb(GenericWebAuth::new());
@@ -122,7 +129,11 @@ impl Oauth {
 			return client;
 		}
 		warn!("Feed access is unavailable. Retrying in one minute.");
-		Self { backend, headers_map: HashMap::new(), expires_in: 180 }
+		Self {
+			backend,
+			headers_map: HashMap::new(),
+			expires_in: 180,
+		}
 	}
 
 	async fn new_with_timeout_with_backend(mut backend: OauthBackendImpl) -> Result<Result<Self, AuthError>, Elapsed> {
@@ -174,7 +185,9 @@ pub async fn token_daemon() {
 		let expires_in = { OAUTH_CLIENT.load_full().expires_in };
 
 		// sleep for the expiry time minus 2 minutes
-		if expires_in == u64::MAX { return; }
+		if expires_in == u64::MAX {
+			return;
+		}
 		let duration = Duration::from_secs(expires_in.saturating_sub(120).max(30));
 
 		info!("[⏳] Waiting for {duration:?} seconds before refreshing OAuth token...");
@@ -253,7 +266,6 @@ impl OauthBackend for MobileSpoofAuth {
 		// Build request
 		let request = builder.body(body).unwrap();
 
-
 		// Send request
 		let client: &std::sync::LazyLock<client::Client<_, Body>> = &CLIENT;
 		let resp = client.request(request).await?;
@@ -294,7 +306,6 @@ impl OauthBackend for MobileSpoofAuth {
 			.ok_or_else(|| AuthError::Field((json.clone(), "expires_in")))?
 			.as_u64()
 			.ok_or_else(|| AuthError::Field((json.clone(), "expires_in: as_u64")))?;
-
 
 		Ok(OauthResponse {
 			token,
@@ -366,7 +377,6 @@ impl OauthBackend for GenericWebAuth {
 
 		// Build request
 		let request = builder.body(body).unwrap();
-
 
 		// Send request
 		let client: &std::sync::LazyLock<client::Client<_, Body>> = &CLIENT;

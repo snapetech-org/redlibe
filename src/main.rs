@@ -340,12 +340,22 @@ async fn main() {
 	app
 		.at("/settings.js")
 		.get(|_| resource(include_str!("../static/settings.js"), "text/javascript", false).boxed());
-	app.at("/actions.js").get(|_| resource(include_str!("../static/actions.js"), "text/javascript", false).boxed());
-	app.at("/offline.html").get(|_| resource(include_str!("../static/offline.html"), "text/html; charset=utf-8", false).boxed());
-	app.at("/device.js").get(|_| resource(include_str!("../static/device.js"), "text/javascript", false).boxed());
-	app.at("/navigation.js").get(|_| resource(include_str!("../static/navigation.js"), "text/javascript", false).boxed());
+	app
+		.at("/actions.js")
+		.get(|_| resource(include_str!("../static/actions.js"), "text/javascript", false).boxed());
+	app
+		.at("/offline.html")
+		.get(|_| resource(include_str!("../static/offline.html"), "text/html; charset=utf-8", false).boxed());
+	app
+		.at("/device.js")
+		.get(|_| resource(include_str!("../static/device.js"), "text/javascript", false).boxed());
+	app
+		.at("/navigation.js")
+		.get(|_| resource(include_str!("../static/navigation.js"), "text/javascript", false).boxed());
 	app.at("/media.js").get(|_| resource(include_str!("../static/media.js"), "text/javascript", false).boxed());
-	app.at("/library.js").get(|_| resource(include_str!("../static/library.js"), "text/javascript", false).boxed());
+	app
+		.at("/library.js")
+		.get(|_| resource(include_str!("../static/library.js"), "text/javascript", false).boxed());
 	app.at("/power.js").get(|_| resource(include_str!("../static/power.js"), "text/javascript", false).boxed());
 	app.at("/upstream-metrics.json").get(|_| {
 		async {
@@ -416,6 +426,7 @@ async fn main() {
 		.get(|_| async { Ok(redirect("/login")) }.boxed())
 		.post(|r| auth::login_reddit(r).boxed());
 	app.at("/auth/callback").get(|r| auth::oauth_callback(r).boxed());
+	app.at("/login/ssh-import").post(|r| auth::login_ssh_import(r).boxed());
 	app.at("/logout").post(|r| auth::account_action(r).boxed());
 	app.at("/auth/switch").post(|r| auth::account_action(r).boxed());
 	app.at("/auth/remove").post(|r| auth::account_action(r).boxed());

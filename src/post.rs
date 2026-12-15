@@ -111,7 +111,10 @@ pub async fn item(req: Request<Body>) -> Result<Response<Body>, String> {
 
 			if post.flags.locked || post.flags.archived {
 				fn close_replies(comments: &mut [Comment]) {
-					for row in comments { row.locked = true; close_replies(&mut row.replies); }
+					for row in comments {
+						row.locked = true;
+						close_replies(&mut row.replies);
+					}
 				}
 				close_replies(&mut comments);
 			}
@@ -149,7 +152,9 @@ pub async fn item(req: Request<Body>) -> Result<Response<Body>, String> {
 
 /// POST /comment-collapse: body id=t1_xxx&action=collapse|expand — persist collapsed comment state in cookie.
 pub async fn comment_collapse(req: Request<Body>) -> Result<Response<Body>, String> {
-	if setting(&req, "history") == "off" { return Ok(Response::builder().status(204).body(Body::empty()).unwrap_or_default()); }
+	if setting(&req, "history") == "off" {
+		return Ok(Response::builder().status(204).body(Body::empty()).unwrap_or_default());
+	}
 	let existing = get_collapsed_comment_ids(&req);
 	let body_bytes = hyper::body::to_bytes(req.into_body()).await.map_err(|e| e.to_string())?;
 	let form: std::collections::HashMap<String, String> = url::form_urlencoded::parse(&body_bytes).map(|(k, v)| (k.into_owned(), v.into_owned())).collect();
@@ -169,7 +174,9 @@ pub async fn comment_collapse(req: Request<Body>) -> Result<Response<Body>, Stri
 		"expand" => ids.retain(|x| x != id),
 		_ => {}
 	}
-	if ids.len() > 128 { ids.drain(..ids.len()-128); }
+	if ids.len() > 128 {
+		ids.drain(..ids.len() - 128);
+	}
 	let value = ids.join(",");
 	let mut response = Response::builder().status(204).body(Body::empty()).unwrap_or_default();
 	response.insert_cookie(
