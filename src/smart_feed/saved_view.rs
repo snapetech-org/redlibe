@@ -1,7 +1,7 @@
 use super::csrf;
 use super::session::{ensure_sid, local_state_enabled};
 use crate::state::{State, STATE};
-use crate::utils::{info, time, Preferences};
+use crate::utils::{time, Preferences};
 use askama::Template;
 use hyper::{Body, Request, Response};
 
@@ -28,7 +28,7 @@ struct SavedTemplate {
 
 pub async fn saved_view(req: Request<Body>) -> Result<Response<Body>, String> {
 	if !local_state_enabled() {
-		return info(req, "Enable local state (REDLIB_ENABLE_LOCAL_STATE=on) to use saved posts.").await;
+		return Ok(crate::utils::redirect("/saved"));
 	}
 
 	let prefs = Preferences::new(&req);

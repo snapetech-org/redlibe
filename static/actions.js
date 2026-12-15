@@ -175,3 +175,51 @@ for (const link of document.querySelectorAll('a[href="/login"]')) {
 		link.href = "/login?return_to=" + encodeURIComponent(location.pathname + location.search + location.hash);
 	}
 }
+
+(function () {
+	const path = location.pathname;
+	const page = /^\/(explore|search|go)/.test(path) ? "explore" : /^\/saved/.test(path) ? "saved" :
+		/^\/inbox/.test(path) ? "inbox" : /^\/(login|settings|user)/.test(path) ? "settings" : "home";
+	document.querySelector('[data-tab="' + page + '"]')?.setAttribute("aria-current", "page");
+	const nav = document.querySelector(".app_nav");
+	if (nav && window.ResizeObserver) new ResizeObserver(() => {
+		document.documentElement.style.setProperty("--nav-h", nav.offsetHeight + "px");
+		if (nav.classList.contains("fixed_navbar")) document.body.style.paddingTop = nav.offsetHeight + "px";
+	}).observe(nav);
+	const feed = document.getElementById("feed_items");
+	const groups = new Map();
+	if (feed?.dataset.mode === "catchup") {
+		feed.querySelectorAll("[data-cluster]").forEach(el => {
+			const id = el.dataset.cluster;
+			if (!id) return;
+			if (!groups.has(id)) groups.set(id, []);
+			groups.get(id).push(el);
+		});
+		for (const [first, ...others] of groups.values()) {
+			if (!others.length) continue;
+			const btn = document.createElement("button");
+			btn.type = "button";
+			const toggle = open => {
+				others.forEach(el => el.hidden = !open);
+				btn.setAttribute("aria-expanded", String(open));
+				btn.textContent = open ? "Hide related discussions" : "Show " + others.length + " similar";
+			};
+			toggle(false);
+			btn.onclick = () => toggle(others[0].hidden);
+			first.querySelector(".feed_cluster")?.replaceWith(btn);
+		}
+	}
+	document.querySelectorAll('form[action^="/action/"]').forEach(form => {
+		if (!form.querySelector('input[name="return_to"]')) return;
+		form.addEventListener("submit", () => {
+			try { sessionStorage.setItem("redlibe-return", JSON.stringify([path + location.search, scrollY, Date.now()])); } catch (_) {}
+		});
+	});
+	try {
+		const saved = JSON.parse(sessionStorage.getItem("redlibe-return"));
+		if (saved && saved[0] === path + location.search && Date.now()-saved[2] < 60000) {
+			sessionStorage.removeItem("redlibe-return");
+			requestAnimationFrame(() => scrollTo(0,saved[1]));
+		}
+	} catch (_) {}
+})();

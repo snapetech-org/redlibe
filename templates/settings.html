@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "utils.html" as utils %}
 
-{% block title %}Redlib Settings{% endblock %}
+{% block title %}Redlibe Settings{% endblock %}
 
 {% block search %}
 {% call utils::search("".to_owned(), "") %}
@@ -148,7 +148,7 @@
 					<details id="why_hls">
 						<summary>Why?</summary>
 						<div id="why_hls_body" class="helper">Reddit videos require JavaScript (via HLS.js) to be enabled
-							to be played with audio. Therefore, this toggle lets you either use Redlib JS-free or
+							to be played with audio. Therefore, this toggle lets you either use Redlibe JS-free or
 							utilize this feature.</div>
 					</details>
 					<input type="hidden" value="off" name="use_hls">
@@ -255,9 +255,8 @@
 			<input id="save" type="submit" value="Save">
 		</div>
 	</form>
-	{% if prefs.subscriptions.len() > 0 %}
 	<div class="prefs" id="settings_subs">
-		<legend>Subscribed Feeds</legend>
+		<legend>Following</legend><a href="/explore">Find a community</a>
 		{% for sub in prefs.subscriptions %}
 		<div>
 			{% let feed -%}
@@ -270,7 +269,6 @@
 		</div>
 		{% endfor %}
 	</div>
-	{% endif %}
 	{% if !prefs.filters.is_empty() %}
 	<div class="prefs" id="settings_filters">
 		<legend>Filtered Feeds</legend>

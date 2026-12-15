@@ -97,6 +97,7 @@ fn hashable_settings_signature(req: &Request<Body>) -> String {
 		"subscriptions",
 		"filters",
 		"custom_feeds",
+		"enable_offline",
 		"filter_keywords",
 		"filter_flairs",
 		"filter_domains",
@@ -210,7 +211,7 @@ pub async fn community(req: Request<Body>) -> Result<Response<Body>, String> {
 
 	if (sub_name == "popular" || sub_name == "all") && remove_default_feeds {
 		if subscribed.is_empty() {
-			return info(req, "Subscribe to some subreddits! (Default feeds disabled in settings)").await;
+			return Ok(redirect("/explore"));
 		} else {
 			// If there are subscribed subs, but we get here, then the problem is that front_page pref is set to something besides default.
 			// Tell user to go to settings and change front page to default.
@@ -484,7 +485,10 @@ pub fn join_until_size_limit<T: std::fmt::Display>(vec: &[T]) -> Vec<std::string
 // Sub, filter, unfilter, or unsub by setting subscription cookie using response "Set-Cookie" header
 pub async fn subscriptions_filters(req: Request<Body>) -> Result<Response<Body>, String> {
 	let sub = req.param("sub").unwrap_or_default();
-	let action: Vec<String> = req.uri().path().split('/').map(String::from).collect();
+	let action = [req.uri().path().trim_end_matches('/').rsplit('/').next().unwrap_or_default().to_owned()];
+	if sub.split('+').any(|name| name.is_empty() || name.len() > 32 || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')) {
+		return Err("Enter a valid community name.".into());
+	}
 
 	// Handle random subreddits
 	if sub == "random" || sub == "randnsfw" {
@@ -543,7 +547,7 @@ pub async fn subscriptions_filters(req: Request<Body>) -> Result<Response<Body>,
 		};
 
 		// Modify sub list based on action
-		if action.contains(&"subscribe".to_string()) && !sub_list.contains(&part.to_owned()) {
+		if action.contains(&"subscribe".to_string()) && !sub_list.iter().any(|s| s.eq_ignore_ascii_case(part)) {
 			// Add each sub name to the subscribed list
 			reddit_actions.push((part.to_owned(), true));
 			sub_list.push(part.to_owned());

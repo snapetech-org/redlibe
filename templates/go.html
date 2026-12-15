@@ -1,26 +1,37 @@
 {% extends "base.html" %}
 {% import "utils.html" as utils %}
-
-{% block title %}Go to subreddit - Redlib{% endblock %}
-
-{% block subscriptions %}
-{% call utils::sub_list("") %}
-{% endblock %}
-
-{% block search %}
-{% call utils::search("", "") %}
-{% endblock %}
-
+{% block title %}Explore · Redlibe{% endblock %}
+{% block subscriptions %}{% call utils::sub_list("") %}{% endblock %}
 {% block content %}
-<div id="column_one">
-	<div class="go_to_sub">
-		<h2>Go to subreddit</h2>
+<section class="welcome explore">
+	<h1>Find a community</h1>
+	<p>Search for a topic or paste a Reddit link.</p>
+	<form action="/search" role="search" id="topic-search">
+		<input id="search" aria-label="Search communities and posts" type="search" placeholder="Try gardening" name="q" required>
+		<button class="submit">Search</button>
+	</form>
+	<div class="topics">
+		{% for topic in ["Gardening", "Cooking", "Gaming", "Technology", "Books", "Science", "Music", "Travel"] %}
+			<a href="/search?q={{ topic }}">{{ topic }}</a>
+		{% endfor %}
+	</div>
+	{% if prefs.logged_in %}
+	<p>Joining a community changes your Reddit subscriptions.</p>
+	{% else %}
+	<p>Follow communities in this browser without a Reddit account. Clearing cookies removes your follows.</p>
+	{% endif %}
+	{% if !prefs.subscriptions.is_empty() %}
+	<h2>Following</h2>
+	{% for sub in prefs.subscriptions %}
+	<div class="community_heading"><a href="/r/{{ sub }}">r/{{ sub }}</a>{% call utils::follow(sub) %}</div>
+	{% endfor %}
+	{% endif %}
+	<details><summary>Go directly to a community</summary>
 		<form action="/go" method="GET" id="go_form">
 			<label for="go_r">r/</label>
-			<input type="text" id="go_r" name="r" placeholder="subreddit name" maxlength="21" pattern="[a-zA-Z0-9_]+" title="Letters, numbers, underscores only" autofocus>
+			<input type="text" id="go_r" name="r" placeholder="Community name" maxlength="21" pattern="[a-zA-Z0-9_]+" required>
 			<button type="submit" class="submit">Go</button>
 		</form>
-		<p class="helper">Enter a subreddit name to jump there. You can also type <code>r/name</code> in the search box from any page.</p>
-	</div>
-</div>
+	</details>
+</section>
 {% endblock %}

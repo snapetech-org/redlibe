@@ -24,7 +24,7 @@
   <p style="padding: 1rem; opacity: 0.65;">No saved posts yet. Use the "Save" button in the feed to bookmark posts here.</p>
 {% else %}
   {% for item in &items %}
-  <div class="feed_item feed_item_saved">
+  <div class="feed_item feed_item_saved" data-post-id="t3_{{ item.post_id }}" data-post-title="{{ item.title }}" data-post-community="{{ item.community }}" data-post-permalink="{{ item.permalink }}">
     <div class="feed_item_body">
     <div class="feed_item_title">
       <a href="{{ item.permalink }}">{{ item.title }}</a>
@@ -42,6 +42,7 @@
     {% if csrf != "" %}
     <div class="feed_actions">
       <form action="/action/unsave" method="POST">
+        <input type="hidden" name="return_to" value="{{ url }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <input type="hidden" name="post_id" value="{{ item.post_id }}">
         <button type="submit" class="feed_action_btn">Unsave</button>

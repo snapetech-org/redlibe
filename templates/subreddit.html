@@ -4,7 +4,7 @@
 {% block title %}
 	{% if sub.title != "" %}{{ sub.title }}
 	{% else if sub.name != "" %}{{ sub.name }}
-	{% else %}Redlib{% endif %}
+	{% else %}Redlibe{% endif %}
 {% endblock %}
 
 {% block head %}
@@ -17,7 +17,9 @@
 {% endblock %}
 
 {% block search %}
+	{% if url.starts_with("/r/") && sub.name != "popular" && sub.name != "all" && !sub.name.contains("+") %}
 	{% call utils::search(["/r/", sub.name.as_str()].concat(), "") %}
+	{% else %}{% call utils::search("", "") %}{% endif %}
 {% endblock %}
 
 {% block subscriptions %}
@@ -28,6 +30,28 @@
 	<main>
 		{% if !is_filtered %}
 		<div id="column_one">
+			{% if !url.starts_with("/r/") %}
+			<section class="home_intro">
+				{% if prefs.subscriptions.is_empty() %}
+				<h1>Popular discussions</h1>
+				<p>Follow a community to make this feed your own.</p>
+				<a class="primary_link" href="/explore">Find a community</a>
+				{% else %}
+				<h1>Home</h1>
+				<div class="home_modes">
+					<a href="/new">Latest</a>
+					<a href="/reader/my-subs?preset=catchup&amp;clusters=on">Catch up</a>
+					<a href="/explore">Find more communities</a>
+				</div>
+				{% endif %}
+			</section>
+			{% else if !sub.name.is_empty() && !sub.name.contains("+") && sub.name != "all" && sub.name != "popular" %}
+			<div class="community_heading">
+				<h1>r/{{ sub.name }}</h1>
+				{% call utils::follow(sub.name) %}
+				{% if prefs.logged_in %}<a href="/r/{{ sub.name }}/submit">Create post</a>{% endif %}
+			</div>
+			{% endif %}
 			<form id="sort">
 				<div id="sort_options">
 					{% if sub.name.is_empty() %}
@@ -117,17 +141,6 @@
 						<div title="{{ sub.active.1 }}">{{ sub.active.0 }}</div>
 					</div>
 					<div id="sub_actions">
-						<div id="sub_subscription">
-							{% if prefs.subscriptions.contains(sub.name) %}
-								<form action="/r/{{ sub.name }}/unsubscribe?redirect={{ redirect_url }}" method="POST">
-									<button class="unsubscribe">Unsubscribe</button>
-								</form>
-							{% else %}
-								<form action="/r/{{ sub.name }}/subscribe?redirect={{ redirect_url }}" method="POST">
-									<button class="subscribe">Subscribe</button>
-								</form>
-							{% endif %}
-						</div>
 						<div id="sub_filter">
 							{% if prefs.filters.contains(sub.name) %}
 								<form action="/r/{{ sub.name }}/unfilter?redirect={{ redirect_url }}" method="POST">
@@ -146,11 +159,7 @@
                             </a>
 						</div>
 						{% endif %}
-						{% if prefs.logged_in %}
-						<div id="sub_submit">
-							<a href="/r/{{ sub.name }}/submit" title="Submit a post to r/{{ sub.name }}"><button class="subscribe">Submit</button></a>
-						</div>
-						{% endif %}
+
 				</div>
 			</details>
 			<details class="panel" id="sidebar">

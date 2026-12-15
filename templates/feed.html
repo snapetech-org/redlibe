@@ -16,17 +16,22 @@
       <span class="reader_new_badge">{{ new_count }} new</span>
     {% endif %}
   </div>
-  <div class="reader_lens_bar">
+  <div class="home_modes">
+    <a href="/new">Latest</a>
+    <a href="/reader/my-subs?preset=catchup&amp;clusters=on">Catch up</a>
+    <a href="/saved">Saved</a>
+  </div>
+  <details class="reader_more"><summary>Customize feed</summary><div class="reader_lens_bar">
     <a href="/reader/{{ channel_slug }}?lens=reader&preset=digest15"{% if lens == "reader" %} class="active"{% endif %}>Reader</a>
     <a href="/reader/{{ channel_slug }}?lens=research&preset=deepdives"{% if lens == "research" %} class="active"{% endif %}>Research</a>
     <a href="/reader/{{ channel_slug }}?lens=discussion&preset=live"{% if lens == "discussion" %} class="active"{% endif %}>Discussion</a>
     <span class="reader_lens_sep">·</span>
-    <a href="/channels" class="reader_channels_link">Channels</a>
+    {% if csrf != "" %}<a href="/channels" class="reader_channels_link">Channels</a>
     <span class="reader_lens_sep">·</span>
-    <a href="/reader/saved" class="reader_channels_link">Saved</a>
+    <a href="/reader/saved" class="reader_channels_link">Server bookmarks</a>
     <span class="reader_lens_sep">·</span>
-    <a href="/mutes" class="reader_channels_link">Mutes</a>
-  </div>
+    <a href="/mutes" class="reader_channels_link">Mutes</a>{% endif %}
+  </div></details>
   {% if !channels.is_empty() %}
   <div class="reader_channel_nav">
     <a href="/reader/my-subs" class="reader_channel_chip{% if channel_slug == "my-subs" %} active{% endif %}">All subs</a>
@@ -37,7 +42,7 @@
   {% endif %}
 </div>
 
-<div class="reader_filter_bar">
+{% if csrf != "" %}<div class="reader_filter_bar">
   <a href="?lens={{ lens }}&preset={{ preset }}&filter=all"
      class="reader_filter_btn{% if filter == "all" || filter == "" %} active{% endif %}">All ({{ total_count }})</a>
   <a href="?lens={{ lens }}&preset={{ preset }}&filter=unread"
@@ -48,17 +53,19 @@
      class="reader_filter_btn{% if filter == "archived" %} active{% endif %}">Archived</a>
   {% if csrf != "" %}
   <form action="/action/mark_all_read" method="POST" style="display:inline; margin-left:auto;">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="return_to" value="{{ url }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
     <button type="submit" class="reader_mark_all_btn">Mark all read</button>
   </form>
   {% endif %}
-</div>
+</div>{% endif %}
 
 {% if csrf != "" %}
 <details class="save_channel_drawer">
   <summary>+ Save as Channel</summary>
   <form action="/channels" method="POST" class="save_channel_form">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="return_to" value="{{ url }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="sources_subscriptions" value="on">
     <label>Name <input type="text" name="title" class="form_input" placeholder="My Feed" maxlength="100" required></label>
     <button type="submit" class="form_submit">Save</button>
@@ -67,7 +74,7 @@
 </details>
 {% endif %}
 
-<div id="feed_items" data-csrf="{{ csrf }}" class="feed_density_{{ density }}">
+<div id="feed_items" data-mode="{{ preset }}" data-csrf="{{ csrf }}" class="feed_density_{{ density }}">
 {% if items.is_empty() %}
   <p style="padding: 1rem; opacity: 0.65;">
     {% if filter == "unread" %}No unread posts.
@@ -78,7 +85,9 @@
 {% else %}
 {% for item in &items %}
   <div class="feed_item{% if item.is_archived %} feed_item_archived{% elif item.is_read %} feed_item_read{% elif item.is_saved %} feed_item_saved{% endif %}"
-       data-feed-post-id="{{ item.post.id }}"
+       data-feed-post-id="{{ item.post.id }}" data-post-id="t3_{{ item.post.id }}"
+       data-post-title="{{ item.post.title }}" data-post-permalink="{{ item.post.permalink }}" data-post-community="{{ item.post.community }}"
+       data-cluster="{% if let Some(cluster) = item.cluster_id %}{{ cluster }}{% endif %}"
        data-feed-open-url="/action/open?post_id={{ item.post.id }}&url={{ item.post.permalink }}"
        tabindex="-1">
     {% if item.post.thumbnail.url != "" && item.post.post_type != "self" %}
@@ -108,37 +117,42 @@
     </div>
 
     {% if !item.why.is_empty() %}
-    <div class="feed_why">
+    <details class="feed_explanation"><summary>Why this post?</summary><div class="feed_why">
       {% for w in &item.why %}
         <span class="feed_why_tag{% if w == "New" %} feed_why_new{% endif %}">{{ w }}</span>
       {% endfor %}
-    </div>
+    </div></details>
     {% endif %}
     {% if item.body_preview != "" %}
     <div class="feed_body_preview">{{ item.body_preview }}</div>
     {% endif %}
 
+    <div class="post_local_tools"><button type="button" class="local_readlater_btn">Save</button><button type="button" class="local_tag_btn">Tag</button></div>
     {% if csrf != "" %}
     <div class="feed_actions">
       {% if item.is_read %}
       <form action="/action/mark_unread" method="POST">
+        <input type="hidden" name="return_to" value="{{ url }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <input type="hidden" name="post_id" value="{{ item.post.id }}">
         <button type="submit" class="feed_action_btn">Mark unread</button>
       </form>
       {% else %}
       <form action="/action/mark_read" method="POST">
+        <input type="hidden" name="return_to" value="{{ url }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <input type="hidden" name="post_id" value="{{ item.post.id }}">
         <button type="submit" class="feed_action_btn">Mark read</button>
       </form>
       {% endif %}
       <form action="{% if item.is_saved %}/action/unsave{% else %}/action/save{% endif %}" method="POST">
+        <input type="hidden" name="return_to" value="{{ url }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <input type="hidden" name="post_id" value="{{ item.post.id }}">
-        <button type="submit" class="feed_action_btn">{% if item.is_saved %}Unsave{% else %}Save{% endif %}</button>
+        <button type="submit" class="feed_action_btn">{% if item.is_saved %}Remove from server{% else %}Save to server{% endif %}</button>
       </form>
       <form action="{% if item.is_archived %}/action/unarchive{% else %}/action/archive{% endif %}" method="POST">
+        <input type="hidden" name="return_to" value="{{ url }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <input type="hidden" name="post_id" value="{{ item.post.id }}">
         <button type="submit" class="feed_action_btn feed_archive_btn" title="Archive (hide from feed)">{% if item.is_archived %}Unarchive{% else %}Archive{% endif %}</button>
@@ -149,13 +163,15 @@
           <div class="feed_mute_row">
             <span class="feed_mute_label">r/{{ item.post.community }}</span>
             <form action="/action/mute_subreddit" method="POST" style="display:inline;">
-              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input type="hidden" name="return_to" value="{{ url }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
               <input type="hidden" name="pattern" value="{{ item.post.community }}">
               <input type="hidden" name="scope" value="global">
               <button type="submit" class="feed_mute_scope_btn">Global</button>
             </form>
             <form action="/action/mute_subreddit" method="POST" style="display:inline;">
-              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input type="hidden" name="return_to" value="{{ url }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
               <input type="hidden" name="pattern" value="{{ item.post.community }}">
               <input type="hidden" name="scope" value="channel:{{ channel_slug }}">
               <button type="submit" class="feed_mute_scope_btn">This channel</button>
@@ -165,13 +181,15 @@
           <div class="feed_mute_row">
             <span class="feed_mute_label">{{ item.post.domain }}</span>
             <form action="/action/mute_domain" method="POST" style="display:inline;">
-              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input type="hidden" name="return_to" value="{{ url }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
               <input type="hidden" name="pattern" value="{{ item.post.domain }}">
               <input type="hidden" name="scope" value="global">
               <button type="submit" class="feed_mute_scope_btn">Global</button>
             </form>
             <form action="/action/mute_domain" method="POST" style="display:inline;">
-              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input type="hidden" name="return_to" value="{{ url }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
               <input type="hidden" name="pattern" value="{{ item.post.domain }}">
               <input type="hidden" name="scope" value="channel:{{ channel_slug }}">
               <button type="submit" class="feed_mute_scope_btn">This channel</button>
@@ -179,7 +197,8 @@
           </div>
           {% endif %}
           <form action="/action/mute_keyword" method="POST" class="feed_mute_kw_form" style="margin-top:0.3rem;">
-            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="return_to" value="{{ url }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
             <input type="hidden" name="scope" value="global">
             <input type="text" name="pattern" class="feed_mute_kw_input" placeholder="Keyword…" maxlength="80">
             <button type="submit" class="feed_mute_scope_btn">Mute keyword</button>

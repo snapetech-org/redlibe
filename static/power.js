@@ -1,8 +1,8 @@
 (function() {
 	"use strict";
 
-	var LS_READLATER = "redlib_power_readlater_v1";
-	var LS_PROFILES = "redlib_profiles_v1";
+	var scope = document.body.dataset.account ? ":" + document.body.dataset.account : "";
+	var LS_PROFILES = "redlib_profiles_v1" + scope;
 	var palette;
 	var paletteInput;
 	var paletteList;
@@ -26,112 +26,12 @@
 		try { return JSON.parse(s || ""); } catch (_) { return fallback; }
 	}
 
-	function loadReadLater() {
-		return safeJsonParse(localStorage.getItem(LS_READLATER), []);
-	}
-
-	function saveReadLater(items) {
-		localStorage.setItem(LS_READLATER, JSON.stringify(items.slice(0, 400)));
-	}
-
 	function loadProfiles() {
 		return safeJsonParse(localStorage.getItem(LS_PROFILES), []);
 	}
 
 	function saveProfiles(items) {
 		localStorage.setItem(LS_PROFILES, JSON.stringify(items.slice(0, 50)));
-	}
-
-	function getPostMeta(postEl) {
-		if (!postEl) return null;
-		var permalink = postEl.getAttribute("data-post-permalink") || "";
-		var title = postEl.getAttribute("data-post-title") || "";
-		var community = postEl.getAttribute("data-post-community") || "";
-		var id = postEl.getAttribute("data-post-id") || postEl.id || permalink;
-		if (!id || !permalink) return null;
-		return {
-			id: id,
-			permalink: permalink,
-			title: title,
-			community: community,
-			savedAt: Date.now(),
-			tags: []
-		};
-	}
-
-	function upsertReadLater(item) {
-		var items = loadReadLater();
-		var idx = items.findIndex(function(x) { return x.id === item.id; });
-		if (idx >= 0) {
-			items[idx] = Object.assign({}, items[idx], item);
-		} else {
-			items.unshift(item);
-		}
-		saveReadLater(items);
-		return items;
-	}
-
-	function removeReadLater(id) {
-		var items = loadReadLater().filter(function(x) { return x.id !== id; });
-		saveReadLater(items);
-		return items;
-	}
-
-	function findReadLater(id) {
-		return loadReadLater().find(function(x) { return x.id === id; }) || null;
-	}
-
-	function syncLocalToolButtons() {
-		document.querySelectorAll(".post").forEach(function(postEl) {
-			var meta = getPostMeta(postEl);
-			if (!meta) return;
-			var saved = findReadLater(meta.id);
-			var saveBtn = postEl.querySelector(".local_readlater_btn");
-			var tagBtn = postEl.querySelector(".local_tag_btn");
-			if (saveBtn) {
-				saveBtn.textContent = saved ? "Saved" : "Read later";
-				saveBtn.classList.toggle("active", !!saved);
-				saveBtn.setAttribute("aria-pressed", saved ? "true" : "false");
-			}
-			if (tagBtn) {
-				var tagLabel = saved && saved.tags && saved.tags.length ? ("Tag (" + saved.tags.join(", ") + ")") : "Tag";
-				tagBtn.textContent = tagLabel;
-			}
-		});
-	}
-
-	function attachLocalTools() {
-		document.addEventListener("click", function(e) {
-			var saveBtn = e.target.closest && e.target.closest(".local_readlater_btn");
-			if (saveBtn) {
-				e.preventDefault();
-				var postEl = saveBtn.closest(".post");
-				var meta = getPostMeta(postEl);
-				if (!meta) return;
-				var existing = findReadLater(meta.id);
-				if (existing) removeReadLater(meta.id);
-				else upsertReadLater(meta);
-				syncLocalToolButtons();
-				refreshPaletteCommands();
-				return;
-			}
-			var tagBtn = e.target.closest && e.target.closest(".local_tag_btn");
-			if (tagBtn) {
-				e.preventDefault();
-				var p = tagBtn.closest(".post");
-				var m = getPostMeta(p);
-				if (!m) return;
-				var ex = findReadLater(m.id) || m;
-				var current = (ex.tags || []).join(", ");
-				var input = window.prompt("Tags for this post (comma-separated)", current);
-				if (input === null) return;
-				ex.tags = input.split(",").map(function(s) { return s.trim(); }).filter(Boolean).slice(0, 12);
-				upsertReadLater(ex);
-				syncLocalToolButtons();
-				refreshPaletteCommands();
-			}
-		});
-		syncLocalToolButtons();
 	}
 
 	function ensurePalette() {
@@ -187,9 +87,10 @@
 			{ label: "Go: Settings", href: "/settings" },
 			{ label: "Action: Focus Search", action: "focus-search" }
 		];
+		cmds.push({ label: "Go to Saved", href: "/saved" });
 		var loginLink = document.getElementById("login_link");
 		if (loginLink) cmds.push({ label: "Go: Login", href: loginLink.getAttribute("href") || "/login" });
-		loadReadLater().slice(0, 12).forEach(function(item) {
+		window.RedlibeLibrary.load().forEach(function(item) {
 			var tags = item.tags && item.tags.length ? " [" + item.tags.join(", ") + "]" : "";
 			cmds.push({ label: "Read later: " + (item.title || item.permalink) + tags, href: item.permalink });
 		});
@@ -470,75 +371,85 @@
 			}
 		}
 
-		var feeds = document.getElementById("feeds");
+		var feeds = document.querySelector("nav #feeds");
 		if (!feeds) return;
-		var isDesktop = window.innerWidth > 800;
-		if (isDesktop) {
-			feeds.open = true;
-			document.body.classList.add("has-sidebar");
+		var query = window.matchMedia("(min-width: 801px)");
+		function updateSidebar() {
+			feeds.open = query.matches;
+			document.body.classList.toggle("has-sidebar", query.matches);
 		}
+		query.addEventListener("change", updateSidebar);
+		updateSidebar();
 	}
 
-	/* ── Inline Feed Management ──────────────────────────────── */
 	function attachInlineFeedManage() {
-		// Inline add form
-		var addForm = document.getElementById("add_feed_form");
-		var addInput = document.getElementById("add_feed_input");
-		if (addForm && addInput) {
-			addForm.addEventListener("submit", function(e) {
-				e.preventDefault();
-				var sub = addInput.value.trim().replace(/^\/?r\//, "");
-				if (!sub) return;
-				var redirect = window.location.pathname.replace(/^\//, "");
-				fetch("/r/" + encodeURIComponent(sub) + "/subscribe?redirect=" + encodeURIComponent(redirect), {
-					method: "POST",
-					credentials: "same-origin",
-					redirect: "manual"
-				}).then(function() {
-					// Inject the new sub row before the add panel
-					var addPanel = document.getElementById("add_feed_panel");
-					var feedList = document.getElementById("feed_list");
-					if (!addPanel || !feedList) return;
-					var row = document.createElement("span");
-					row.className = "feed_sub_row";
-					var link = document.createElement("a");
-					link.href = "/r/" + encodeURIComponent(sub);
+		const joined = !!document.body.dataset.account;
+		const notice = window.RedlibeLibrary.notice;
+		const add = document.getElementById("add_feed_form");
+		const input = document.getElementById("add_feed_input");
+		const pending = new Set();
+		async function change(sub, on, trigger) {
+			if (!/^[a-zA-Z0-9_-]{1,32}$/.test(sub)) { notice("Enter a community name."); return; }
+			if (pending.has(sub)) return;
+			pending.add(sub);
+			trigger.disabled = true;
+			try {
+				const path = "/r/" + encodeURIComponent(sub) + (on ? "/subscribe" : "/unsubscribe");
+				const response = await fetch(path, {method:"POST", headers:{"X-Redlibe-Action":"1"}, redirect:"error"});
+				if (response.status !== 204) throw new Error();
+				const label = joined ? (on ? "Joined on Reddit" : "Join on Reddit") : (on ? "Following" : "Follow");
+				document.querySelectorAll(".follow_form").forEach(form => {
+					if (form.dataset.community.toLowerCase() !== sub.toLowerCase()) return;
+					form.action = "/r/" + encodeURIComponent(sub) + (on ? "/unsubscribe" : "/subscribe");
+					const btn = form.querySelector("button");
+					btn.setAttribute("aria-pressed", String(on));
+					btn.textContent = label;
+				});
+				let row;
+				document.querySelectorAll(".feed_unsub_btn").forEach(btn => {
+					if (btn.dataset.sub.toLowerCase() === sub.toLowerCase()) row = btn.closest(".feed_sub_row");
+				});
+				if (row && !on) row.remove();
+				if (on && !row && add) {
+					const wrap = document.createElement("span");
+					wrap.className = "feed_sub_row";
+					const link = document.createElement("a");
+					link.href = "/r/" + sub;
 					link.textContent = sub;
-					var unsub = document.createElement("button");
-					unsub.className = "feed_unsub_btn";
-					unsub.setAttribute("data-sub", sub);
-					unsub.title = "Unsubscribe";
-					unsub.textContent = "×";
-					row.appendChild(link);
-					row.appendChild(unsub);
-					feedList.insertBefore(row, addPanel);
-					addInput.value = "";
-					// Close the add panel
-					var panel = document.getElementById("add_feed_panel");
-					if (panel) panel.open = false;
-					attachUnsubBtn(unsub);
-				}).catch(function() {});
-			});
+					const remove = document.createElement("button");
+					remove.type = "button";
+					remove.className = "feed_unsub_btn";
+					remove.dataset.sub = sub;
+					remove.setAttribute("aria-label","Unfollow " + sub);
+					remove.textContent = "×";
+					wrap.append(link,remove);
+					document.getElementById("add_feed_panel").before(wrap);
+				}
+				if (input) input.value = "";
+				document.querySelector(".feed_sync_hint")?.remove();
+				notice((on ? "Added " : "Removed ") + "r/" + sub + (joined ? " on Reddit." : " in this browser."), () => change(sub, !on, trigger));
+			} catch (_) {
+				notice("Couldn’t update r/" + sub + ". Check the name and try again.");
+			} finally {
+				pending.delete(sub);
+				trigger.disabled = false;
+			}
 		}
-
-		// Unsubscribe buttons
-		document.querySelectorAll(".feed_unsub_btn").forEach(attachUnsubBtn);
-	}
-
-	function attachUnsubBtn(btn) {
-		btn.addEventListener("click", function() {
-			var sub = btn.getAttribute("data-sub");
-			if (!sub) return;
-			var redirect = window.location.pathname.replace(/^\//, "");
-			fetch("/r/" + encodeURIComponent(sub) + "/unsubscribe?redirect=" + encodeURIComponent(redirect), {
-				method: "POST",
-				credentials: "same-origin",
-				redirect: "manual"
-			}).then(function() {
-				var row = btn.closest(".feed_sub_row");
-				if (row) row.remove();
-			}).catch(function() {});
+		add?.addEventListener("submit", event => {
+			event.preventDefault();
+			change(input.value.trim().replace(/^\/?r\//i, ""), true, add.querySelector("button"));
 		});
+		document.addEventListener("click", event => {
+			const button = event.target.closest(".feed_unsub_btn");
+			if (!button) return;
+			event.preventDefault();
+			change(button.dataset.sub, false, button);
+		});
+		document.querySelectorAll(".follow_form").forEach(form => form.addEventListener("submit", event => {
+			event.preventDefault();
+			const btn = form.querySelector("button");
+			change(form.dataset.community, btn.getAttribute("aria-pressed") !== "true", btn);
+		}));
 	}
 
 	/* ── Layout Switcher ─────────────────────────────────────── */
@@ -577,8 +488,8 @@
 	}
 
 	/* ── Post Read-Status Tracking ───────────────────────────── */
-	var LS_SEEN = "redlib_seen_v1";
-	var LS_READ = "redlib_read_v1";
+	var LS_SEEN = "redlib_seen_v1" + scope;
+	var LS_READ = "redlib_read_v1" + scope;
 
 	function loadSet(key) {
 		try { return new Set(JSON.parse(localStorage.getItem(key) || "[]")); } catch(_) { return new Set(); }
@@ -587,7 +498,7 @@
 	function saveSet(key, set) {
 		var arr = Array.from(set);
 		if (arr.length > 3000) arr = arr.slice(-3000);
-		localStorage.setItem(key, JSON.stringify(arr));
+		try { localStorage.setItem(key, JSON.stringify(arr)); } catch (_) { /* Reading still works */ }
 	}
 
 	function attachPostStatus() {
@@ -652,7 +563,7 @@
 		if (!container) return;
 		container.addEventListener("click", function(e) {
 			// Ignore clicks on interactive elements
-			if (e.target.closest("a, button, input, textarea, select, label, form")) return;
+			if (e.target.closest("a, button, input, textarea, select, label, form, summary, details")) return;
 			var card = e.target.closest(".feed_item[data-feed-open-url]");
 			if (!card) return;
 			var url = card.getAttribute("data-feed-open-url");
@@ -669,7 +580,7 @@
 		var container = document.getElementById("feed_items");
 		if (!container) return;
 
-		var items = Array.prototype.slice.call(container.querySelectorAll(".feed_item[data-feed-post-id]"));
+		var items = Array.from(container.querySelectorAll(".feed_item[data-feed-post-id]")).filter(el => !el.hidden);
 		if (!items.length) return;
 
 		var currentIdx = -1;
@@ -698,22 +609,11 @@
 			return best;
 		}
 
-		function postAction(endpoint, postId) {
-			var csrf = getCsrf();
-			if (!csrf || !postId) return;
-			fetch(endpoint, {
-				method: "POST",
-				headers: { "Content-Type": "application/x-www-form-urlencoded" },
-				body: "csrf=" + encodeURIComponent(csrf) + "&post_id=" + encodeURIComponent(postId),
-				credentials: "same-origin"
-			}).catch(function() {});
-		}
-
 		document.addEventListener("keydown", function(e) {
 			var t = e.target;
 			if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
 			// Only activate on feed pages
-			if (!container) return;
+			if (!container || t.closest("button,a,summary") || e.altKey || e.metaKey || e.ctrlKey) return;
 
 			if (e.key === "j") {
 				e.preventDefault();
@@ -728,35 +628,9 @@
 				var item = items[currentIdx];
 				var openUrl = item.getAttribute("data-feed-open-url");
 				openLocalUrl(openUrl);
-			} else if (e.key === "r") {
-				if (currentIdx < 0) return;
-				var item = items[currentIdx];
-				var postId = item.getAttribute("data-feed-post-id");
-				var isRead = item.classList.contains("feed_item_read");
-				var endpoint = isRead ? "/action/mark_unread" : "/action/mark_read";
-				postAction(endpoint, postId);
-				item.classList.toggle("feed_item_read", !isRead);
-				item.classList.toggle("feed_item_unread", isRead);
-			} else if (e.key === "s") {
-				if (currentIdx < 0) return;
-				var item = items[currentIdx];
-				var postId = item.getAttribute("data-feed-post-id");
-				var isSaved = item.classList.contains("feed_item_saved");
-				var endpoint = isSaved ? "/action/unsave" : "/action/save";
-				postAction(endpoint, postId);
-				item.classList.toggle("feed_item_saved", !isSaved);
-			} else if (e.key === "a") {
-				if (currentIdx < 0) return;
-				var item = items[currentIdx];
-				var postId = item.getAttribute("data-feed-post-id");
-				postAction("/action/archive", postId);
-				// Fade out and remove card
-				item.style.transition = "opacity 0.25s";
-				item.style.opacity = "0";
-				setTimeout(function() { item.remove(); }, 270);
-				// Move focus to next item
-				items.splice(currentIdx, 1);
-				if (items.length > 0) focusItem(Math.min(currentIdx, items.length - 1));
+			} else if (currentIdx >= 0 && ["r", "s", "a"].includes(e.key)) {
+				const selectors = {r:'form[action^="/action/mark_"] button', s:".local_readlater_btn", a:".feed_archive_btn"};
+				items[currentIdx].querySelector(selectors[e.key])?.click();
 			}
 		});
 	}
@@ -912,7 +786,6 @@
 
 	function init() {
 		attachGlobalKeyboard();
-		attachLocalTools();
 		attachCommentPower();
 		attachMediaFallbacks();
 		attachSettingsProfiles();
@@ -920,11 +793,11 @@
 		initSidebar();
 		attachInlineFeedManage();
 		attachLayoutSwitcher();
-		attachPostStatus();
+		if (document.body.dataset.history !== "off") attachPostStatus();
 		attachFeedFilter();
 		attachFeedCardClick();
 		attachFeedKeyNav();
-		attachScrollToRead();
+		if (document.body.dataset.history !== "off") attachScrollToRead();
 		attachReaderBadge();
 		attachInboxBadge();
 		attachMediaTypeSync();

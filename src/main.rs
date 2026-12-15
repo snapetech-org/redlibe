@@ -356,6 +356,7 @@ async fn main() {
 		.at("/settings.js")
 		.get(|_| resource(include_str!("../static/settings.js"), "text/javascript", false).boxed());
 	app.at("/actions.js").get(|_| resource(include_str!("../static/actions.js"), "text/javascript", false).boxed());
+	app.at("/library.js").get(|_| resource(include_str!("../static/library.js"), "text/javascript", false).boxed());
 	app.at("/power.js").get(|_| resource(include_str!("../static/power.js"), "text/javascript", false).boxed());
 	app.at("/upstream-metrics.json").get(|_| {
 		async {
@@ -555,6 +556,8 @@ async fn main() {
 	app.at("/search").get(|r| search::find(r).boxed());
 
 	// Quick jump to subreddit
+	app.at("/explore").get(|r| go::get_go(r).boxed());
+	app.at("/saved").get(|r| go::library(r).boxed());
 	app.at("/go").get(|r| go::get_go(r).boxed());
 
 	// Handle about pages

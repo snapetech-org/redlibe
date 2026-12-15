@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "utils.html" as utils %}
 
-{% block title %}Redlib: search results - {{ params.q }}{% endblock %}
+{% block title %}Redlibe: search results - {{ params.q }}{% endblock %}
 
 {% block subscriptions %}
 	{% call utils::sub_list("") %}
@@ -11,7 +11,7 @@
 	<div id="column_one">
 		<form id="search_sort">
 			<div class="search_widget_divider_box">
-				<input id="search" type="text" name="q" placeholder="Search" value="{{ params.q|safe }}" title="Search redlib">
+				<input id="search" type="text" name="q" placeholder="Search" value="{{ params.q }}" title="Search redlib">
 				<div class="search_widget_divider_box">
 					{% if sub != "" %}
 					<div id="inside">
@@ -31,7 +31,7 @@
 				</div>
 			</div>
 
-			<button id="sort_submit" class="submit">
+			<button aria-label="Search" id="sort_submit" class="submit">
 				<svg width="15" viewBox="0 0 110 100" fill="none" stroke-width="10" stroke-linecap="round">
 					<path d="M20 50 H100" />
 					<path d="M75 15 L100 50 L75 85" />
@@ -52,23 +52,23 @@
 			</form>{% if !loop.last %} · {% endif %}{% endfor %}</p>
 		{% endif %}
 		{% if params.q != "" %}
-		<form action="/search-save" method="POST" class="save_search_form">
+		<details><summary>Save this search</summary><form action="/search-save" method="POST" class="save_search_form">
 			<input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">
 			<input type="hidden" name="q" value="{{ params.q|e }}">
 			<label for="save_search_name">Save this search</label>
 			<input type="text" name="name" id="save_search_name" placeholder="Optional name" maxlength="80">
 			<button type="submit">Save</button>
-		</form>
+		</form></details>
 		{% endif %}
 
 		{% if !is_filtered %}
 		{% if subreddits.len() > 0 || params.typed == "sr_user" %}
-		<div id="search_subreddits">
+		<h2>Communities</h2><div id="search_subreddits">
 			{% if params.typed == "sr_user" %}
 			<a href="?q={{ params.q }}&sort={{ params.sort }}&t={{ params.t }}" class="search_subreddit" id="more_subreddits">← Back to post/comment results</a>
 			{% endif %}
 			{% for subreddit in subreddits %}
-			<a href="{{ subreddit.url }}" class="search_subreddit">
+			<div class="community_match"><a href="/r/{{ subreddit.name }}" class="search_subreddit">
 				<div class="search_subreddit_left">{% if subreddit.icon != "" %}<img loading="lazy" src="{{ subreddit.icon|safe }}" alt="r/{{ subreddit.name }} icon">{% endif %}</div>
 				<div class="search_subreddit_right">
 					<p class="search_subreddit_header"> 
@@ -79,6 +79,7 @@
 					<p class="search_subreddit_description">{{ subreddit.description }}</p>
 				</div>
 			</a>
+			{% if !subreddit.name.is_empty() %}{% call utils::follow(subreddit.name) %}{% endif %}</div>
 			{% endfor %}
 			{% if params.typed != "sr_user" %}
 			<a href="?q={{ params.q }}&sort={{ params.sort }}&t={{ params.t }}&type=sr_user" class="search_subreddit" id="more_subreddits">More subreddit results →</a>
@@ -135,13 +136,13 @@
 		{% if params.typed != "sr_user" %}
 		<footer>
 			{% if params.before != "" %}
-			<a href="?q={{ params.q|safe }}&restrict_sr={{ params.restrict_sr }}
+			<a href="?q={{ params.q }}&restrict_sr={{ params.restrict_sr }}
 				&sort={{ params.sort }}&t={{ params.t }}
 				&before={{ params.before }}" accesskey="P">PREV</a>
 			{% endif %}
 
 			{% if params.after != "" %}
-			<a href="?q={{ params.q|safe }}&restrict_sr={{ params.restrict_sr }}
+			<a href="?q={{ params.q }}&restrict_sr={{ params.restrict_sr }}
 				&sort={{ params.sort }}&t={{ params.t }}
 				&after={{ params.after }}" accesskey="N">NEXT</a>
 			{% endif %}

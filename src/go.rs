@@ -11,6 +11,17 @@ struct GoTemplate {
 	url: String,
 }
 
+#[derive(Template)]
+#[template(path = "library.html")]
+struct LibraryTemplate {
+	prefs: Preferences,
+	url: String,
+}
+
+pub async fn library(req: Request<Body>) -> Result<Response<Body>, String> {
+	Ok(template(&LibraryTemplate { prefs: Preferences::new(&req), url: "/saved".into() }))
+}
+
 /// GET /go?r=subname → redirect to /r/subname. GET /go → show "Go to subreddit" form.
 pub async fn get_go(req: Request<Body>) -> Result<Response<Body>, String> {
 	let query = req.uri().query().unwrap_or_default();

@@ -16,14 +16,14 @@
 
 {% macro search(root, search) -%}
 <form action="{% if root != "/r/" && !root.is_empty() %}{{ root }}{% endif %}/search" id="searchbox">
-	<input id="search" type="text" name="q" placeholder="Search" title="Search redlib" value="{{ search }}">
+	<input id="search" type="text" name="q" placeholder="Search communities and posts" aria-label="Search communities and posts" value="{{ search }}">
 	{% if root != "/r/" && !root.is_empty() %}
 	<div id="inside">
 		<input type="checkbox" name="restrict_sr" id="restrict_sr" checked>
 		<label for="restrict_sr" class="search_label" title="Restrict search to this subreddit">in {{ root }}</label>
 	</div>
 	{% endif %}
-	<button class="submit">
+	<button class="submit" aria-label="Search">
 		<svg width="15" viewBox="0 0 110 100" fill="none" stroke-width="10" stroke-linecap="round">
 			<path d="M20 50 H100" />
 			<path d="M75 15 L100 50 L75 85" />
@@ -37,12 +37,24 @@
 	{% for flair_part in flair_parts.clone() %}{% if flair_part.flair_part_type == "emoji" %}<span class="emoji" style="background-image:url('{{ flair_part.value }}');"></span>{% else if flair_part.flair_part_type == "text" && !flair_part.value.is_empty() %}<span>{{ flair_part.value }}</span>{% endif %}{% endfor %}
 {%- endmacro %}
 
+{% macro follow(name) -%}
+<form class="follow_form" action="/r/{{ name }}/{% if prefs.subscriptions.contains(name) %}unsubscribe{% else %}subscribe{% endif %}" method="post" data-community="{{ name }}">
+	<input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">
+	<button type="submit" class="follow_btn" aria-pressed="{{ prefs.subscriptions.contains(name) }}">
+		{% if prefs.logged_in %}{% if prefs.subscriptions.contains(name) %}Joined on Reddit{% else %}Join on Reddit{% endif %}
+		{% else %}{% if prefs.subscriptions.contains(name) %}Following{% else %}Follow{% endif %}{% endif %}
+	</button>
+</form>
+{%- endmacro %}
+
 {% macro sub_list(current) -%}
 	<details id="feeds">
 		<summary>Feeds</summary>
 		<div id="feed_list">
 			<p>MAIN FEEDS</p>
 			<a href="/">Home</a>
+			<a href="/reader/my-subs?preset=catchup&amp;clusters=on" id="reader_link">Catch up</a>
+			<a href="/explore">Find a community</a>
 			{% if prefs.remove_default_feeds != "on" %}
 				<a href="/r/popular">Popular</a>
 				<a href="/r/all">All</a>
@@ -51,16 +63,16 @@
 			{% for sub in prefs.subscriptions %}
 				<span class="feed_sub_row">
 					<a href="/r/{{ sub }}" {% if sub == current %}class="selected"{% endif %}>{{ sub }}</a>
-					<button class="feed_unsub_btn" data-sub="{{ sub }}" title="Unsubscribe">×</button>
+					<button class="feed_unsub_btn" data-sub="{{ sub }}" aria-label="Unfollow {{ sub }}">×</button>
 				</span>
 			{% endfor %}
 			{% if prefs.subscriptions.is_empty() && prefs.logged_in %}
 				<span class="feed_sync_hint">No subscriptions. Click ↻ to sync from Reddit.</span>
 			{% endif %}
 			<details id="add_feed_panel">
-				<summary id="add_feed_btn" title="Add a subreddit">+</summary>
+				<summary id="add_feed_btn">+ Add community</summary>
 				<form id="add_feed_form">
-					<input id="add_feed_input" type="text" placeholder="subreddit name" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+					<input id="add_feed_input" type="text" aria-label="Community name" placeholder="Community name" required autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
 					<button type="submit">Add</button>
 				</form>
 			</details>
@@ -83,7 +95,13 @@
 				<button class="filter_btn" data-filter="unseen" title="Show new and seen posts">Unseen</button>
 			</div>
 			<p>QUICK</p>
-			<a href="/go" title="Jump to a subreddit by name">Go to r/…</a>
+			<a href="/feeds">Manage feeds</a>
+			<a href="/reader/my-subs">Reader</a>
+			{% if crate::smart_feed::has_storage() %}
+			<a href="/channels">Custom channels</a>
+			<a href="/mutes">Muted topics</a>
+			{% endif %}
+			<a href="/settings">Settings</a>
 		</div>
 	</details>
 {%- endmacro %}
@@ -285,7 +303,7 @@
 		</ul>
 		{% call vote_buttons("t3_", post.id, post.user_vote, post.saved, post.permalink, prefs.csrf_token) %}
 		<div class="post_local_tools" aria-label="Local tools">
-			<button type="button" class="local_readlater_btn">Read later</button>
+			<button type="button" class="local_readlater_btn">Save</button>
 			<button type="button" class="local_tag_btn">Tag</button>
 		</div>
 		<p>{{ post.upvote_ratio }}%<span id="upvoted"> Upvoted</span></p>
@@ -419,7 +437,7 @@
 		<a href="{{ post.permalink }}" class="post_comments" title="{{ post.comments.1 }} {% if post.comments.1 == "1" %}comment{% else %}comments{% endif %}">{{ post.comments.0 }} {% if post.comments.1 == "1" %}comment{% else %}comments{% endif %}</a>
 		{% call vote_buttons("t3_", post.id, post.user_vote, post.saved, post.permalink, prefs.csrf_token) %}
 		<div class="post_local_tools" aria-label="Local tools">
-			<button type="button" class="local_readlater_btn">Read later</button>
+			<button type="button" class="local_readlater_btn">Save</button>
 			<button type="button" class="local_tag_btn">Tag</button>
 		</div>
 	</div>
@@ -429,7 +447,7 @@
 {% macro visit_reddit_confirmation(url) -%}
 <div class="popup" id="popup">
 	<div class="popup-inner">
-		<h1>You are about to leave Redlib</h1>
+		<h1>You are about to leave Redlibe</h1>
 		<p>Do you want to continue?</p>
 		<p id="reddit_url">https://www.reddit.com{{ url }}</p>
 		<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 639.24 563">

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% import "utils.html" as utils %}
+{% block title %}Saved · Redlibe{% endblock %}
+{% block subscriptions %}{% call utils::sub_list("") %}{% endblock %}
+{% block content %}
+<section class="welcome" id="library">
+	<h1>Saved</h1>
+	<p>Bookmarks stay in this browser. Open the original discussion when you’re online.</p>
+	<div class="source_tabs">
+		<button data-source="device" aria-pressed="true">On this device</button>
+		{% if crate::smart_feed::has_storage() %}<button data-source="server" data-url="/reader/saved">This server</button>{% endif %}
+		{% if prefs.logged_in %}<button data-source="reddit" data-url="/user/{{ prefs.username }}/saved">Reddit</button>{% endif %}
+	</div>
+	<label for="saved-query">Search saved posts</label>
+	<input type="search" id="saved-query" placeholder="Title, community or tag">
+	<p id="saved-count" role="status"></p>
+	<div id="saved-list"></div>
+	<details id="saved-manage"><summary>Manage device bookmarks</summary>
+		<p>Export your links and tags before clearing browser data.</p>
+		<button id="export-bookmarks">Export bookmarks</button>
+		<label>Import bookmarks <input id="import-bookmarks" type="file" accept=".json,application/json"></label>
+		<button id="clear-bookmarks">Clear device bookmarks</button>
+	</details>
+	<noscript>Device bookmarks need JavaScript. {% if crate::smart_feed::has_storage() %}<a href="/reader/saved">Server bookmarks</a>{% endif %}</noscript>
+</section>
+{% endblock %}

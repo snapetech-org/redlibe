@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "utils.html" as utils %}
 
-{% block title %}Compose message - Redlib{% endblock %}
+{% block title %}Compose message - Redlibe{% endblock %}
 {% block search %}{% call utils::search("", "") %}{% endblock %}
 {% block subscriptions %}{% call utils::sub_list("") %}{% endblock %}
 
@@ -12,7 +12,7 @@
 			<header class="compose_header">
 				<p class="section_kicker">Messages</p>
 				<h1>Compose message</h1>
-				<p class="compose_intro">Send a private message directly from Redlib.</p>
+				<p class="compose_intro">Send a private message directly from Redlibe.</p>
 			</header>
 			{% if !error.is_empty() %}
 			<p class="error">{{ error }}</p>

@@ -27,7 +27,8 @@
         {% endif %}
         {% if csrf != "" %}
         <form action="/action/unmute" method="POST" class="mutes_delete_form">
-          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="return_to" value="{{ url }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
           <input type="hidden" name="mute_id" value="{{ m.id }}">
           <input type="hidden" name="back" value="/mutes">
           <button type="submit" class="mutes_delete_btn" title="Remove this mute rule">✕</button>
@@ -42,7 +43,8 @@
   <div class="mutes_add_section">
     <h2>Add keyword mute</h2>
     <form action="/action/mute_keyword" method="POST" class="mutes_add_form">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="return_to" value="{{ url }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="text" name="pattern" class="form_input" placeholder="keyword to hide" maxlength="200" required>
       <button type="submit" class="form_submit">Add</button>
     </form>
@@ -54,6 +56,7 @@
     <details class="mutes_import_details">
       <summary>Import from JSON</summary>
       <form action="/mutes/import" method="POST" class="mutes_import_form">
+        <input type="hidden" name="return_to" value="{{ url }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <textarea name="json" class="mutes_import_textarea" rows="6" placeholder='[{"rule_type":"keyword","pattern":"foo"},...]'></textarea>
         <button type="submit" class="form_submit">Import</button>

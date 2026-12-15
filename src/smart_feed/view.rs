@@ -80,7 +80,7 @@ fn build_my_subs_rule(prefs: &Preferences) -> Result<(String, ChannelRule), Stri
 	}
 	let mut rule = ChannelRule::default();
 	rule.sources.subscriptions = true;
-	Ok(("My Subs".into(), rule))
+	Ok(("Following".into(), rule))
 }
 
 fn passes_mutes(title: &str, domain: &str, subreddit: &str, mutes: &[crate::state::MuteRule]) -> bool {
@@ -176,7 +176,7 @@ pub async fn view(req: Request<Body>) -> Result<Response<Body>, String> {
 	let (channel_title, rule) = if channel_slug == "my-subs" {
 		match build_my_subs_rule(&prefs) {
 			Ok(v) => v,
-			Err(msg) => return info(req, &msg).await,
+			Err(_) => return Ok(crate::utils::redirect("/explore")),
 		}
 	} else {
 		// Load custom channel from DB
@@ -215,7 +215,11 @@ pub async fn view(req: Request<Body>) -> Result<Response<Body>, String> {
 		}
 	}
 
-	let (posts, after_cursor) = Post::fetch(&path, false).await?;
+	let ((posts, after_cursor), refreshed) = match Post::fetch_authed(&path, false, &crate::auth::AuthContext::from_request(&req)).await {
+		Ok(data) => data,
+		Err(message) => return crate::utils::error(req, &message).await,
+	};
+	if let Some(s) = refreshed { crate::auth::update_session_cookie(&mut res, &s); }
 
 	// Cache post metadata (for saved posts view) — fire and forget
 	if local_state_enabled() {
@@ -384,7 +388,7 @@ pub async fn view(req: Request<Body>) -> Result<Response<Body>, String> {
 		}
 	}
 
-	let csrf_tok = csrf::ensure_csrf_cookie(&req, &mut res);
+	let csrf_tok = if super::has_storage() { csrf::ensure_csrf_cookie(&req, &mut res) } else { String::new() };
 	let body = FeedTemplate {
 		channel_slug,
 		channel_title,

@@ -139,7 +139,7 @@ pub async fn find(req: Request<Body>) -> Result<Response<Body>, String> {
 			subreddits,
 			sub,
 			params: SearchParams {
-				q: query.replace('"', "&quot;"),
+				q: query.clone(),
 				sort,
 				t: param(&path, "t").unwrap_or_default(),
 				before: param(&path, "after").unwrap_or_default(),
@@ -157,8 +157,8 @@ pub async fn find(req: Request<Body>) -> Result<Response<Body>, String> {
 			saved_searches: saved_searches.clone(),
 		}))
 	} else {
-		match Post::fetch(&path, quarantined).await {
-			Ok((mut posts, after)) => {
+		match Post::fetch_authed(&path, quarantined, &crate::auth::AuthContext::from_request(&req)).await {
+			Ok(((mut posts, after), refreshed)) => {
 				let (_, all_posts_filtered) = filter_posts(&mut posts, &filters);
 				filter_posts_by_content(&mut posts, &get_filter_keywords(&req), &get_filter_flairs(&req), &get_filter_domains(&req));
 				if setting(&req, "hide_read") == "on" {
@@ -175,7 +175,7 @@ pub async fn find(req: Request<Body>) -> Result<Response<Body>, String> {
 					subreddits,
 					sub,
 					params: SearchParams {
-						q: query.replace('"', "&quot;"),
+						q: query.clone(),
 						sort,
 						t: param(&path, "t").unwrap_or_default(),
 						before: param(&path, "after").unwrap_or_default(),
@@ -204,6 +204,7 @@ pub async fn find(req: Request<Body>) -> Result<Response<Body>, String> {
 						);
 					}
 				}
+				if let Some(s) = refreshed { crate::auth::update_session_cookie(&mut res, &s); }
 				Ok(res)
 			}
 			Err(msg) => {
@@ -220,7 +221,7 @@ pub async fn find(req: Request<Body>) -> Result<Response<Body>, String> {
 
 async fn search_subreddits(q: &str, typed: &str) -> Vec<Subreddit> {
 	let limit = if typed == "sr_user" { "50" } else { "3" };
-	let subreddit_search_path = format!("/subreddits/search.json?q={}&limit={limit}", q.replace(' ', "+"));
+	let subreddit_search_path = format!("/subreddits/search.json?q={}&limit={limit}", percent_encoding::utf8_percent_encode(q, percent_encoding::NON_ALPHANUMERIC));
 
 	// Send a request to the url
 	json(subreddit_search_path, false).await.unwrap_or_default()["data"]["children"]

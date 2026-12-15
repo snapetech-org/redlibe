@@ -4925,3 +4925,104 @@ main > * > footer > a:active {
 @media (prefers-reduced-motion: reduce) {
 	*, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+/* Responsive shell. The persistent desktop rail and mobile sheet share one DOM. */
+nav.app_nav {
+	width: 100%; margin: 0 0 .5rem; padding: .5rem clamp(.75rem,2vw,2rem);
+	box-sizing: border-box; display: flex; flex-flow: row nowrap; align-items: center;
+	transform: none; filter: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+	contain: none; z-index: 20; gap: .9rem;
+}
+nav.app_nav #logo, nav.app_nav #links, .destinations, .home_modes, .source_tabs, .topics, .community_heading, .community_match {
+	display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; min-width: 0;
+}
+nav.app_nav #logo, nav.app_nav #links { flex: 0 0 auto; margin: 0; width: auto; flex-wrap: nowrap; }
+nav.app_nav #redlib { font-size: 1.35rem; font-weight: 800; letter-spacing: -.04em; }
+nav.app_nav #searchbox { flex: 1 1 20rem; width: auto; min-width: 0; margin: 0 auto; max-width: 44rem; }
+nav.app_nav #searchbox input[type=text] { min-width: 0; width: 100%; }
+nav.app_nav #links { margin-left: auto; }
+nav.app_nav .destinations { flex-wrap: nowrap; gap: .2rem; }
+nav.app_nav .destinations a, nav.app_nav #links > a, nav.app_nav #logged_in_user, .home_modes a, .source_tabs button, .primary_link,
+.welcome button, .follow_btn, .topics a, .welcome summary, nav.app_nav #feeds > summary {
+	font-size: .94rem; font-weight: 600; display: inline-flex; justify-content: center; align-items: center;
+	min-height: 44px; min-width: 44px; box-sizing: border-box; cursor: pointer; padding: .45rem .75rem;
+	border-radius: .7rem; margin: 0; text-decoration: none; color: var(--text); opacity: 1;
+}
+nav.app_nav #logged_in_user { display: block; overflow: hidden; max-width: 10rem; text-overflow: ellipsis; line-height: 30px; }
+nav.app_nav #links > a, .destinations a:hover, .destinations [aria-current], .home_modes a, .topics a, .welcome button, .follow_btn {
+	background: var(--highlighted); border: 1px solid transparent;
+}
+nav.app_nav .destinations [aria-current], .source_tabs [aria-pressed=true], .follow_btn[aria-pressed=true] { box-shadow: inset 0 -3px var(--accent); }
+.primary_link, .welcome button.submit, .follow_btn[aria-pressed=false] { background: var(--text); color: var(--background); border: 0; }
+body :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+#main-content, #main-content main, #column_one, main aside, .welcome, .community_match, .post, .feed_item, .feed_item_body, .comment_right { min-width: 0; box-sizing: border-box; }
+#main-content { width: 100%; max-width: 100%; }
+.home_intro, .community_heading, .community_match { padding: .8rem 0; }
+.home_intro h1, .community_heading h1 { font-size: 1.35rem; line-height: 1.3; margin: 0; }
+.home_intro p, .welcome p { margin: .5rem 0 .9rem; line-height: 1.55; }
+.home_modes, .source_tabs, .topics { margin: .75rem 0; }
+.community_match { border-bottom: var(--panel-border); width: 100%; }
+.community_match a.search_subreddit { margin: 0; flex: 1 1 15rem; min-width: 0; box-sizing: border-box; }
+.community_match .search_subreddit_right { min-width: 0; }
+#search_subreddits { display: block; }
+.community_heading > :first-child { margin-inline-end: auto; }
+.community_heading h1, .post_title, .post_header, .comment_body, .welcome { overflow-wrap: anywhere; }
+.welcome { width: min(100%,43rem); margin: 1.5rem auto; padding: clamp(1rem,3vw,2rem); background: var(--post); border: var(--panel-border); border-radius: 16px; }
+.welcome h1 { font-size: clamp(1.5rem,4vw,2rem); margin: 0; }
+.welcome h2 { font-size: 1.2rem; margin-top: 1.5rem; }
+.welcome a:not(.primary_link) { text-decoration: underline; text-underline-offset: .18em; }
+.welcome a + a { margin-inline-start: .4rem; }
+.welcome input, #submit_form input:not([type=hidden]), #submit_form select, #submit_form textarea { font: inherit; color: var(--text); min-height: 44px; width: 100%; min-width: 0; max-width: 100%; border-radius: .65rem; background: var(--background); padding: .6rem; box-sizing: border-box; }
+.welcome form, #topic-search, #submit_form { display: flex; align-items: center; gap: .6rem; }
+#submit_form { align-items: stretch; flex-direction: column; }
+#submit_form label { display: block; padding: .4rem 0; }
+#saved-list article { padding: 1.2rem 0; border-bottom: var(--panel-border); }
+#saved-list article > a { display: block; font-size: 1.1rem; font-weight: 650; color: var(--text); }
+#saved-list article button { margin-inline-end: .5rem; }
+#app-notice { position: fixed; inset: auto 1rem 5.5rem; margin: auto; max-width: 30rem; padding: .8rem 1rem; z-index: 1000; border-radius: .8rem; background: var(--text); color: var(--background); box-shadow: var(--shadow); }
+#app-notice button { padding: .5rem; border: 0; color: inherit; background: transparent; font-weight: bold; text-decoration: underline; }
+#reader_header .reader_more summary, .feed_explanation summary { display: inline-flex; cursor: pointer; padding: .65rem 0; }
+#reader_header .reader_more { margin: 0; }
+#reader_header .home_modes { margin: 0; }
+nav.app_nav #feed_list { box-sizing: border-box; }
+nav.app_nav #feed_list > a, nav.app_nav .feed_sub_row, nav.app_nav #add_feed_btn { min-height: 44px; display: flex; align-items: center; padding: .35rem .7rem; box-sizing: border-box; }
+nav.app_nav #add_feed_btn { width: 100%; font-size: .88rem; justify-content: flex-start; line-height: 1.2; border-radius: 8px; }
+nav.app_nav #add_feed_form { display: flex; flex-wrap: wrap; padding: .3rem; }
+nav.app_nav #add_feed_input { width: 100%; min-width: 0; box-sizing: border-box; }
+nav.app_nav .feed_unsub_btn { min-height: 44px; min-width: 36px; opacity: 1; }
+@media (min-width:801px) {
+	body.has-sidebar #main-content, body.has-sidebar > footer { width: calc(100% - 184px); margin-left: 184px; box-sizing: border-box; }
+	nav.app_nav #feeds { width: 184px; }
+	nav.app_nav #feed_list { width: 100%; left: auto; right: auto; transform: none; }
+	nav.app_nav #feeds > summary { pointer-events: none; font-size: .75rem; }
+	nav.app_nav #feed_list, nav.app_nav #feeds { max-width: 184px; }
+}
+@media (max-width:1000px) {
+	nav.app_nav { gap: .55rem; }
+	nav.app_nav .destinations a { font-size: .85rem; padding: .4rem .5rem; }
+	nav.app_nav #logged_in_user { max-width: 6.8rem; }
+}
+@media (max-width:800px) {
+	body { padding-bottom: calc(5.2rem + env(safe-area-inset-bottom)); }
+	nav.app_nav { display: flex; flex-flow: row wrap; padding: .25rem .75rem; position: relative; margin-bottom: .3rem; }
+	nav.app_nav.fixed_navbar { position: fixed; }
+	nav.app_nav #logo { order: 0; flex: 1; }
+	nav.app_nav #links { order: 1; }
+	nav.app_nav #searchbox { order: 2; width: 100%; flex: 1 1 100%; max-width: none; margin-bottom: .35rem; }
+	nav.app_nav #searchbox #inside { max-width: 40%; overflow-wrap: anywhere; }
+	nav.app_nav .destinations {
+		position: fixed; inset: auto 0 0; display: flex; width: 100%; padding: .45rem .3rem calc(.45rem + env(safe-area-inset-bottom));
+		background: var(--outside); border-top: var(--panel-border); box-sizing: border-box; z-index: 30;
+	}
+	nav.app_nav .destinations a { flex: 1 1 auto; padding: .3rem .12rem; font-size: clamp(.76rem,3.55vw,.94rem); }
+	nav.app_nav #feed_list { position: fixed; left: .5rem; right: .5rem; top: 3.4rem; width: auto; max-width: 25rem; transform: none; max-height: calc(100dvh - 9rem); }
+	nav.app_nav #feeds { position: static; }
+	body > footer { position: static; width: 100%; box-sizing: border-box; }
+	.post_footer, .post_local_tools, .vote_buttons, .feed_item_meta, #sort_options, #sort, .reader_lens_bar, #reader_header { flex-wrap: wrap; }
+	.post_footer, .post_local_tools, .vote_buttons { height: auto; }
+	.feed_item_body, .feed_item_title, .post_header, .post_footer, .comment_body { max-width: 100%; overflow-wrap: anywhere; }
+	#reader_header, #feed_items { max-width: 100%; box-sizing: border-box; }
+	#main-content .post_header { flex-wrap: wrap; height: auto; }
+	#main-content .comment .replies { margin-right: 0; padding-right: 0; }
+	#main-content input, #main-content textarea, #main-content select { max-width: 100%; box-sizing: border-box; }
+}

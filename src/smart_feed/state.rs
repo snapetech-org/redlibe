@@ -5,13 +5,9 @@ use hyper::{Body, Request, Response};
 
 use crate::state::{State, STATE};
 
-fn redirect_back(req: &Request<Body>) -> Response<Body> {
-	let back = req
-		.headers()
-		.get("Referer")
-		.and_then(|v| v.to_str().ok())
-		.unwrap_or("/reader/my-subs?lens=reader&preset=digest15");
-	crate::utils::redirect(back)
+fn redirect_back(form: &std::collections::HashMap<String, String>) -> Response<Body> {
+	let path = form.get("return_to").map(String::as_str).unwrap_or("/reader/my-subs");
+	crate::utils::redirect(crate::vote::safe_return_to(path))
 }
 
 async fn read_form(req: &mut Request<Body>) -> Result<std::collections::HashMap<String, String>, String> {
@@ -35,7 +31,7 @@ pub async fn action_mark_read(mut req: Request<Body>) -> Result<Response<Body>, 
 	if let State::Sqlite(store) = &*STATE {
 		store.set_read(&user_key, &post_id, true).await?;
 	}
-	Ok(redirect_back(&req))
+	Ok(redirect_back(&form))
 }
 
 pub async fn action_mark_unread(mut req: Request<Body>) -> Result<Response<Body>, String> {
@@ -51,7 +47,7 @@ pub async fn action_mark_unread(mut req: Request<Body>) -> Result<Response<Body>
 	if let State::Sqlite(store) = &*STATE {
 		store.set_read(&user_key, &post_id, false).await?;
 	}
-	Ok(redirect_back(&req))
+	Ok(redirect_back(&form))
 }
 
 pub async fn action_save(mut req: Request<Body>) -> Result<Response<Body>, String> {
@@ -67,7 +63,7 @@ pub async fn action_save(mut req: Request<Body>) -> Result<Response<Body>, Strin
 	if let State::Sqlite(store) = &*STATE {
 		store.set_saved(&user_key, &post_id, true).await?;
 	}
-	Ok(redirect_back(&req))
+	Ok(redirect_back(&form))
 }
 
 pub async fn action_unsave(mut req: Request<Body>) -> Result<Response<Body>, String> {
@@ -83,7 +79,7 @@ pub async fn action_unsave(mut req: Request<Body>) -> Result<Response<Body>, Str
 	if let State::Sqlite(store) = &*STATE {
 		store.set_saved(&user_key, &post_id, false).await?;
 	}
-	Ok(redirect_back(&req))
+	Ok(redirect_back(&form))
 }
 
 fn valid_mute_scope(scope: &str) -> bool {
@@ -105,7 +101,7 @@ pub async fn action_mute_keyword(mut req: Request<Body>) -> Result<Response<Body
 	if let State::Sqlite(store) = &*STATE {
 		store.add_mute(&user_key, scope, "keyword", &pattern).await?;
 	}
-	Ok(redirect_back(&req))
+	Ok(redirect_back(&form))
 }
 
 pub async fn action_mute_domain(mut req: Request<Body>) -> Result<Response<Body>, String> {
@@ -123,7 +119,7 @@ pub async fn action_mute_domain(mut req: Request<Body>) -> Result<Response<Body>
 	if let State::Sqlite(store) = &*STATE {
 		store.add_mute(&user_key, scope, "domain", &pattern).await?;
 	}
-	Ok(redirect_back(&req))
+	Ok(redirect_back(&form))
 }
 
 pub async fn action_mute_subreddit(mut req: Request<Body>) -> Result<Response<Body>, String> {
@@ -141,7 +137,7 @@ pub async fn action_mute_subreddit(mut req: Request<Body>) -> Result<Response<Bo
 	if let State::Sqlite(store) = &*STATE {
 		store.add_mute(&user_key, scope, "subreddit", &pattern).await?;
 	}
-	Ok(redirect_back(&req))
+	Ok(redirect_back(&form))
 }
 
 pub async fn action_archive(mut req: Request<Body>) -> Result<Response<Body>, String> {
@@ -157,7 +153,7 @@ pub async fn action_archive(mut req: Request<Body>) -> Result<Response<Body>, St
 	if let State::Sqlite(store) = &*STATE {
 		store.set_archived(&user_key, &post_id, true).await?;
 	}
-	Ok(redirect_back(&req))
+	Ok(redirect_back(&form))
 }
 
 pub async fn action_unarchive(mut req: Request<Body>) -> Result<Response<Body>, String> {
@@ -173,7 +169,7 @@ pub async fn action_unarchive(mut req: Request<Body>) -> Result<Response<Body>, 
 	if let State::Sqlite(store) = &*STATE {
 		store.set_archived(&user_key, &post_id, false).await?;
 	}
-	Ok(redirect_back(&req))
+	Ok(redirect_back(&form))
 }
 
 pub async fn action_mark_all_read(mut req: Request<Body>) -> Result<Response<Body>, String> {
@@ -185,7 +181,7 @@ pub async fn action_mark_all_read(mut req: Request<Body>) -> Result<Response<Bod
 	if let State::Sqlite(store) = &*STATE {
 		store.mark_all_read(&user_key).await?;
 	}
-	Ok(redirect_back(&req))
+	Ok(redirect_back(&form))
 }
 
 /// GET /api/reader/unread_count — returns JSON {"count": N}
