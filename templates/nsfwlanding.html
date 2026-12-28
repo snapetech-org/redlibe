@@ -1,26 +1,26 @@
 {% extends "base.html" %}
-{% block title %}NSFW content gated{% endblock %}
+{% block title %}{{ crate::i18n::t("NSFW content gated") }}{% endblock %}
 {% block sortstyle %}{% endblock %}
 {% block content %}
 <div id="nsfw_landing">
     <h1>
         &#128561;
         {% if res_type == crate::utils::ResourceType::Subreddit %}
-        r/{{ res }} is a NSFW community!
+        {{ crate::i18n::t1("r/{0} is a NSFW community!", res) }}
         {% else if res_type == crate::utils::ResourceType::User %}
-        u/{{ res }}'s content is NSFW!
+        {{ crate::i18n::t1("u/{0}'s content is NSFW!", res) }}
         {% else if res_type == crate::utils::ResourceType::Post %}
-        This post is NSFW!
+        {{ crate::i18n::t("This post is NSFW!") }}
         {% endif %}
     </h1>
     <br />
 
     <p>
         {% if crate::utils::sfw_only() %}
-        This instance of Redlibe is SFW-only.</p>
+        {{ crate::i18n::t("This instance of Redlibe is SFW-only.") }}</p>
         {% else %}
-        Enable "Show NSFW posts" in <a href="/settings">settings</a> to view this {% if res_type == crate::utils::ResourceType::Subreddit %}subreddit{% else if res_type == crate::utils::ResourceType::User %}user's posts or comments{% else if res_type == crate::utils::ResourceType::Post %}post{% endif %}. <br>
-        {% if res_type == crate::utils::ResourceType::Post %} You can also quickly bypass this gate and view the post by clicking on this <a href="/settings/update/?show_nsfw=on&redirect={{url}}">link</a>.{% endif %}
+        {% if res_type == crate::utils::ResourceType::Subreddit %}{{ crate::i18n::link1("Enable \"Show NSFW posts\" in <a0>settings</a0> to view this subreddit.", "/settings")|safe }}{% else if res_type == crate::utils::ResourceType::User %}{{ crate::i18n::link1("Enable \"Show NSFW posts\" in <a0>settings</a0> to view this user's posts or comments.", "/settings")|safe }}{% else if res_type == crate::utils::ResourceType::Post %}{{ crate::i18n::link1("Enable \"Show NSFW posts\" in <a0>settings</a0> to view this post.", "/settings")|safe }}{% endif %} <br>
+        {% if res_type == crate::utils::ResourceType::Post %} {{ crate::i18n::link1("You can also quickly bypass this gate and view the post by clicking on this <a0>link</a0>.", ["/settings/update/?show_nsfw=on&redirect=", url.as_str()].concat().as_str())|safe }}{% endif %}
         {% endif %}
     </p>
 </div>

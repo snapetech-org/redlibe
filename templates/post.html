@@ -3,7 +3,7 @@
 
 {% block title %}
 	{% if single_thread %}
-		{{ comments[0].author.name }} comments on {{ post.title }} - r/{{ post.community }}
+		{{ crate::i18n::t2("{0} comments on {1}", comments[0].author.name, post.title) }} - r/{{ post.community }}
 	{% else %}
 		{{ post.title }} - r/{{ post.community }}
 	{% endif %}
@@ -52,13 +52,13 @@
 {% block content %}
 	<div id="column_one">
 		{% if reader_mode %}
-		<p class="reader_mode_bar"><a href="{{ url_without_query }}">← Exit reader mode</a></p>
+		<p class="reader_mode_bar"><a href="{{ url_without_query }}">← {{ crate::i18n::t("Exit reader mode") }}</a></p>
 		{% else %}
 		<div class="thread_toolbar">
 			<a href="/r/{{ post.community }}" class="thread_back">← r/{{ post.community }}</a>
 			<div class="thread_toolbar_right">
-				<a href="{{ url_without_query }}?reader=1" class="thread_ctrl_btn">Reader mode</a>
-				<a {% if prefs.disable_visit_reddit_confirmation != "on" %}href="#popup"{% else %}href="https://reddit.com{{ post.permalink }}" rel="nofollow"{% endif %} class="thread_ctrl_btn">Open on Reddit</a>
+				<a href="{{ url_without_query }}?reader=1" class="thread_ctrl_btn">{{ crate::i18n::t("Reader mode") }}</a>
+				<a {% if prefs.disable_visit_reddit_confirmation != "on" %}href="#popup"{% else %}href="https://reddit.com{{ post.permalink }}" rel="nofollow"{% endif %} class="thread_ctrl_btn">{{ crate::i18n::t("Open on Reddit") }}</a>
 			</div>
 		</div>
 		{% endif %}
@@ -67,11 +67,11 @@
 		<!-- SORT FORM -->
        <div id="commentQueryForms">
 		<form id="sort">
-			<p id="comment_count">{{post.comments.0}} {% if post.comments.0 == "1" %}comment{% else %}comments{% endif %} <span id="sorted_by">sorted by </span></p>
-			<select name="sort" title="Sort comments by" id="commentSortSelect"> 
+			<p id="comment_count">{% if post.comments.0 == "1" %}{{ crate::i18n::t("1 comment") }}{% else %}{{ crate::i18n::t1("{0} comments", post.comments.0) }}{% endif %} <span id="sorted_by">{{ crate::i18n::t("sorted by") }} </span></p>
+			<select name="sort" title="{{ crate::i18n::t("Sort comments by") }}" id="commentSortSelect"> 
 				{% call utils::options(sort, ["confidence", "top", "new", "controversial", "old"], "confidence") %}
       </select>
-        <button id="sort_submit" aria-label="Apply comment sorting" class="submit">
+        <button id="sort_submit" aria-label="{{ crate::i18n::t("Apply comment sorting") }}" class="submit">
           <svg width="15" viewBox="0 0 110 100" fill="none" stroke-width="10" stroke-linecap="round">
               <path d="M20 50 H100" />
               <path d="M75 15 L100 50 L75 85" />
@@ -81,35 +81,35 @@
       </form>
       <!-- SEARCH FORM -->
       <form id="comment-search">
-        <input aria-label="Search comments" id="search" class="commentQuery" type="search" name="q" value="{{ comment_query }}" placeholder="Search comments">
+        <input aria-label="{{ crate::i18n::t("Search comments") }}" id="search" class="commentQuery" type="search" name="q" value="{{ comment_query }}" placeholder="{{ crate::i18n::t("Search comments") }}">
         <input type="hidden" name="type" value="comment">
       </form>
       </div>
   
       <div>
       {% if comment_query != "" %}
-      Comments containing "{{ comment_query }}"&nbsp;|&nbsp;<a id="allCommentsLink" href="{{ url_without_query }}">All comments</a>
+      {{ crate::i18n::t1("Comments containing \"{0}\"", comment_query) }}&nbsp;|&nbsp;<a id="allCommentsLink" href="{{ url_without_query }}">{{ crate::i18n::t("All comments") }}</a>
       {% endif %}
       </div>
 
-		{% if post.flags.archived %}<p class="thread_status">This discussion is archived. New replies are closed.</p>
-		{% else if post.flags.locked %}<p class="thread_status">Moderators locked this discussion. New replies are closed.</p>
+		{% if post.flags.archived %}<p class="thread_status">{{ crate::i18n::t("This discussion is archived. New replies are closed.") }}</p>
+		{% else if post.flags.locked %}<p class="thread_status">{{ crate::i18n::t("Moderators locked this discussion. New replies are closed.") }}</p>
 		{% else if prefs.logged_in %}
 		<!-- Reply to post (top-level comment) -->
 		<div class="reply_to_post_wrapper">
-			<details class="reply_box"><summary class="reply_btn" id="reply_to_post_btn">Add a comment</summary>
+			<details class="reply_box"><summary class="reply_btn" id="reply_to_post_btn">{{ crate::i18n::t("Add a comment") }}</summary>
 			<div class="reply_form_wrapper" id="reply-to-post">
 				<form class="reply_form" method="POST" action="/comment">
 					<input type="hidden" name="parent" value="t3_{{ post.id }}">
 					<input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">
 					<input type="hidden" name="return_to" value="{{ url }}">
 					<div class="textarea-wrapper">
-						<textarea name="text" rows="4" placeholder="Write your comment..." required maxlength="10000"></textarea>
-						<button type="button" class="emoji-btn" title="Add emoji">😀</button>
+						<textarea name="text" rows="4" placeholder="{{ crate::i18n::t("Write your comment...") }}" required maxlength="10000"></textarea>
+						<button type="button" class="emoji-btn" title="{{ crate::i18n::t("Add emoji") }}">😀</button>
 					</div>
 					<div class="reply_form_actions">
-						<button type="submit" class="submit">Post comment</button>
-						<button type="button" class="reply_cancel_btn">Cancel</button>
+						<button type="submit" class="submit">{{ crate::i18n::t("Post comment") }}</button>
+						<button type="button" class="reply_cancel_btn">{{ crate::i18n::t("Cancel") }}</button>
 					</div>
 				</form>
 			</div>
@@ -119,16 +119,16 @@
 		<!-- COMMENTS -->
 		{% if comments.len() > 0 %}
 		<div id="comment_nav" class="comment_nav">
-			<button type="button" id="comment_prev" title="Previous top-level comment (k)">↑ Prev</button>
-			<button type="button" id="comment_next" title="Next top-level comment (j)">↓ Next</button>
+			<button type="button" id="comment_prev" title="{{ crate::i18n::t("Previous top-level comment (k)") }}">{{ crate::i18n::t("↑ Prev") }}</button>
+			<button type="button" id="comment_next" title="{{ crate::i18n::t("Next top-level comment (j)") }}">{{ crate::i18n::t("↓ Next") }}</button>
 		</div>
 		{% endif %}
 		{% for c in comments -%}
 		<div class="thread" data-top-level-comment>
 			{% if single_thread %}
-			<p class="thread_nav"><a href="{{ post.permalink }}">View all comments</a></p>
+			<p class="thread_nav"><a href="{{ post.permalink }}">{{ crate::i18n::t("View all comments") }}</a></p>
 			{% if c.parent_kind == "t1" %}
-			<p class="thread_nav"><a href="?context=9999">Show parent comments</a></p>
+			<p class="thread_nav"><a href="?context=9999">{{ crate::i18n::t("Show parent comments") }}</a></p>
 			{% endif %}
 			{% endif %}
 			

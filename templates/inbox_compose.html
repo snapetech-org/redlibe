@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "utils.html" as utils %}
 
-{% block title %}Compose message - Redlibe{% endblock %}
+{% block title %}{{ crate::i18n::t("Compose message - Redlibe") }}{% endblock %}
 {% block search %}{% call utils::search("", "") %}{% endblock %}
 {% block subscriptions %}{% call utils::sub_list("") %}{% endblock %}
 
@@ -10,27 +10,27 @@
 	<div id="column_one" class="compose_page">
 		<section class="compose_panel">
 			<header class="compose_header">
-				<p class="section_kicker">Messages</p>
-				<h1>Compose message</h1>
-				<p class="compose_intro">Send a private message directly from Redlibe.</p>
+				<p class="section_kicker">{{ crate::i18n::t("Messages") }}</p>
+				<h1>{{ crate::i18n::t("Compose message") }}</h1>
+				<p class="compose_intro">{{ crate::i18n::t("Send a private message directly from Redlibe.") }}</p>
 			</header>
 			{% if !error.is_empty() %}
 			<p class="error">{{ error }}</p>
 			{% endif %}
 			<form action="/inbox/compose" method="POST" class="compose_form">
 				<input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">
-				<label for="to">To (username)</label>
-				<input type="text" name="to" id="to" value="{{ to }}" required placeholder="username" autocomplete="username">
-				<label for="subject">Subject</label>
-				<input type="text" name="subject" id="subject" value="{{ subject }}" required maxlength="100" placeholder="Subject">
-				<label for="text">Message</label>
+				<label for="to">{{ crate::i18n::t("To (username)") }}</label>
+				<input type="text" name="to" id="to" value="{{ to }}" required placeholder="{{ crate::i18n::t("username") }}" autocomplete="username">
+				<label for="subject">{{ crate::i18n::t("Subject") }}</label>
+				<input type="text" name="subject" id="subject" value="{{ subject }}" required maxlength="100" placeholder="{{ crate::i18n::t("Subject") }}">
+				<label for="text">{{ crate::i18n::t("Message") }}</label>
 				<div class="textarea-wrapper">
-					<textarea name="text" id="text" rows="10" required placeholder="Your message..."></textarea>
-					<button type="button" class="emoji-btn" title="Add emoji">😀</button>
+					<textarea name="text" id="text" rows="10" required placeholder="{{ crate::i18n::t("Your message...") }}"></textarea>
+					<button type="button" class="emoji-btn" title="{{ crate::i18n::t("Add emoji") }}">😀</button>
 				</div>
 				<div class="compose_actions">
-					<button type="submit" class="submit">Send</button>
-					<a href="/inbox" class="compose_backlink">Back to inbox</a>
+					<button type="submit" class="submit">{{ crate::i18n::t("Send") }}</button>
+					<a href="/inbox" class="compose_backlink">{{ crate::i18n::t("Back to inbox") }}</a>
 				</div>
 			</form>
 		</section>

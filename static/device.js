@@ -21,29 +21,29 @@
 			return;
 		}
 		if (!window.isSecureContext || !("serviceWorker" in navigator)) {
-			message("Offline access needs a secure connection and service worker support.");
+			message(T("Offline access needs a secure connection and service worker support."));
 			return;
 		}
 		const registration = await navigator.serviceWorker.register("/sw.js",{scope:"/",updateViaCache:"none"});
 		if (registration.installing) registration.installing.addEventListener("statechange", event=>{
-			if (event.target.state === "redundant") message("Offline setup failed. Reconnect and try again.");
+			if (event.target.state === "redundant") message(T("Offline setup failed. Reconnect and try again."));
 		});
 		await navigator.serviceWorker.ready;
-		if (byId("device_status")) message("Offline guest bookmarks are ready.");
+		if (byId("device_status")) message(T("Offline guest bookmarks are ready."));
 	}
-	offline().catch(()=>message("Offline setup failed. Check storage permissions and try again."));
+	offline().catch(()=>message(T("Offline setup failed. Check storage permissions and try again.")));
 	byId("clear_offline_cache_btn")?.addEventListener("click",async()=>{
 		try {
 			await clearOffline();
 			byId("enable_offline").checked = false;
 			byId("enable_offline").form.requestSubmit();
-		} catch (_) { message("Couldn’t clear offline files. Check browser permissions."); }
+		} catch (_) { message(T("Couldn’t clear offline files. Check browser permissions.")); }
 	});
 	let install;
 	window.addEventListener("beforeinstallprompt", e=>{ e.preventDefault(); install=e; });
 	byId("install-app")?.addEventListener("click",async()=>{
 		if (install) { await install.prompt(); install=null; }
-		else message("Use your browser’s Install app or Add to Home Screen command. On iPhone or iPad, open Share in Safari.");
+		else message(T("Use your browser’s Install app or Add to Home Screen command. On iPhone or iPad, open Share in Safari."));
 	});
 	const profile = document.body.dataset.account;
 	const suffix = profile ? ":" + profile : "";
@@ -52,14 +52,14 @@
 	}
 	byId("clear_activity")?.addEventListener("click",async()=>{
 		try {
-			if (!confirm("Clear recent searches and reading history for this profile, including Reader on this server? Bookmarks and mutes will stay.")) return;
+			if (!confirm(T("Clear recent searches and reading history for this profile, including Reader on this server? Bookmarks and mutes will stay."))) return;
 			clearActivity();
 			const response=await fetch("/settings/clear-history",{method:"POST",headers:{
 				"X-Redlibe-Action":"1", "X-CSRF-Token":document.querySelector("#logout_form input[name=csrf_token]")?.value || ""
 			}});
 			if (!response.ok) throw new Error();
-			message("Reading history cleared for this profile. Bookmarks are unchanged.");
-		} catch (_) { message("Couldn’t clear all activity. Check browser permissions."); }
+			message(T("Reading history cleared for this profile. Bookmarks are unchanged."));
+		} catch (_) { message(T("Couldn’t clear all activity. Check browser permissions.")); }
 	});
 	for (const form of document.querySelectorAll('form[action="/logout"],form[action="/auth/switch"]')) {
 		form.addEventListener("submit", e=>{
@@ -83,7 +83,7 @@
 				if(prev && rows.length){
 					const text=document.createElement("p");
 					text.className="since-visit";
-					text.textContent=unread.length+" new since "+new Date(prev*1000).toLocaleString();
+					text.textContent=T("{0} new since {1}", unread.length, new Date(prev*1000).toLocaleString(redlibeLanguage));
 					container.before(text);
 					for(const row of unread) row.classList.add("new_since_visit");
 				}

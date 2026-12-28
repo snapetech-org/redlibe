@@ -1,19 +1,19 @@
 {% extends "base.html" %}
-{% block title %}Page unavailable · Redlibe{% endblock %}
+{% block title %}{{ crate::i18n::t("Page unavailable · Redlibe") }}{% endblock %}
 {% block content %}
 <section class="welcome" id="error">
 	{% if msg.contains("private community") || msg.contains("banned") || msg.contains("404") %}
-	<h1>This community is unavailable</h1>
-	<p>It may be private, removed or no longer available.</p>
+	<h1>{{ crate::i18n::t("This community is unavailable") }}</h1>
+	<p>{{ crate::i18n::t("It may be private, removed or no longer available.") }}</p>
 	{% else if msg.contains("rate limit") || msg.contains("429") %}
-	<h1>Reddit is busy</h1>
-	<p>Wait a minute before retrying. Your device bookmarks are still available.</p>
+	<h1>{{ crate::i18n::t("Reddit is busy") }}</h1>
+	<p>{{ crate::i18n::t("Wait a minute before retrying. Your device bookmarks are still available.") }}</p>
 	{% else if msg.contains("401") || msg.contains("unauthorized") || msg.contains("expired") %}
-	<h1>Sign in again</h1><p>Reddit needs to confirm your account.</p><a href="/login">Sign in</a>
-	{% else %}<h1>We couldn’t open this page</h1>
-	<p>Check the address or try again in a moment.</p>{% endif %}
-	<div class="home_modes"><a href="{{ url }}">Try again</a><a href="/saved">Open Saved</a><a href="/explore">Explore</a></div>
-	<details><summary>Details</summary><p>{{ msg }}</p>
-	<a href="https://github.com/snapetech-org/redlibe/issues/new">Report a problem</a></details>
+	<h1>{{ crate::i18n::t("Sign in again") }}</h1><p>{{ crate::i18n::t("Reddit needs to confirm your account.") }}</p><a href="/login">{{ crate::i18n::t("Sign in") }}</a>
+	{% else %}<h1>{{ crate::i18n::t("We couldn’t open this page") }}</h1>
+	<p>{{ crate::i18n::t("Check the address or try again in a moment.") }}</p>{% endif %}
+	<div class="home_modes"><a href="{{ url }}">{{ crate::i18n::t("Try again") }}</a><a href="/saved">{{ crate::i18n::t("Open Saved") }}</a><a href="/explore">{{ crate::i18n::t("Explore") }}</a></div>
+	<details><summary>{{ crate::i18n::t("Details") }}</summary><p>{{ msg }}</p>
+	<a href="https://github.com/snapetech-org/redlibe/issues/new">{{ crate::i18n::t("Report a problem") }}</a></details>
 </section>
 {% endblock %}

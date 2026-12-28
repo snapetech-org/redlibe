@@ -24,7 +24,8 @@ struct SettingsTemplate {
 
 // CONSTANTS
 
-const PREFS: [&str; 29] = [
+const PREFS: [&str; 30] = [
+	"language",
 	"theme",
 	"front_page",
 	"layout",

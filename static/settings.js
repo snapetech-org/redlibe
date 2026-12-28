@@ -57,7 +57,7 @@
 	}
 	function store(group, rows) {
 		try { localStorage.setItem("redlibe_themes_" + group,JSON.stringify(rows)); }
-		catch (_) { document.getElementById("device_status").textContent="Theme history is unavailable in this browser."; }
+		catch (_) { document.getElementById("device_status").textContent=T("Theme history is unavailable in this browser."); }
 	}
 	function filterThemes() {
 		const names = read(view);
@@ -69,7 +69,7 @@
 		}
 		document.getElementById("theme_empty").hidden = count > 0;
 		const on = read("favorites").includes(select.value);
-		star.textContent = on ? "Unstar selected" : "Star selected";
+		star.textContent = on ? T("Unstar selected") : T("Star selected");
 		star.setAttribute("aria-pressed",String(on));
 		document.querySelectorAll("[data-theme-view]").forEach(b => {
 			b.setAttribute("aria-pressed",String(b.dataset.themeView === view));

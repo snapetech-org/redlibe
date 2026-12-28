@@ -1,7 +1,7 @@
 {% import "utils.html" as utils %}
 
 <!DOCTYPE html>
-<html lang="en" class="{% if prefs.fixed_navbar == "on" %}fixed_navbar{% endif %}">
+<html lang="{{ crate::i18n::current() }}" dir="{{ crate::i18n::direction() }}" class="{% if prefs.fixed_navbar == "on" %}fixed_navbar{% endif %}">
 	<head>
 		{% block head %}
 		<title>{% block title %}Redlibe{% endblock %}</title>
@@ -22,7 +22,7 @@
 		<!-- iOS Logo -->
 		<link href="/touch-icon-iphone.png" rel="apple-touch-icon">
 		<!-- OpenSearch description file -->
-		<link rel="search" type="application/opensearchdescription+xml" title="Search Redlibe" href="/opensearch.xml">
+		<link rel="search" type="application/opensearchdescription+xml" title="{{ crate::i18n::t("Search Redlibe") }}" href="/opensearch.xml">
 		<!-- PWA Manifest -->
 		<link rel="manifest" type="application/json" href="/manifest.json">
 		<link rel="shortcut icon" type="image/x-icon" href="/favicon.ico"> 
@@ -40,9 +40,9 @@
 		{% if prefs.font_size == "small" %} font_small{% endif %}
 		{% if prefs.font_size == "large" %} font_large{% endif %}
 		{% block body_extra_class %}{% endblock %}">
-		<a class="skip-link" href="#main-content">Skip to content</a>
+		<a class="skip-link" href="#main-content">{{ crate::i18n::t("Skip to content") }}</a>
 		<!-- NAVIGATION BAR -->
-		<nav aria-label="Main" class="app_nav
+		<nav aria-label="{{ crate::i18n::t("Main") }}" class="app_nav
 			{% if prefs.fixed_navbar == "on" %} fixed_navbar{% endif %}">
 			<div id="logo">
 				<a id="redlib" href="/"><span id="red">red</span><span id="lib">libe</span></a>
@@ -50,11 +50,11 @@
 			</div>
 			{% block search %}{% endblock %}
 			<div class="destinations">
-				<a href="/" data-tab="home">Home</a>
-				<a href="/explore" data-tab="explore">Explore</a>
-				<a href="/saved" data-tab="saved">Saved</a>
-				{% if prefs.logged_in %}<a href="/inbox" data-tab="inbox">Inbox</a>{% endif %}
-				<a href="/settings" data-tab="settings" id="settings_link">You</a>
+				<a href="/" data-tab="home">{{ crate::i18n::t("Home") }}</a>
+				<a href="/explore" data-tab="explore">{{ crate::i18n::t("Explore") }}</a>
+				<a href="/saved" data-tab="saved">{{ crate::i18n::t("Saved") }}</a>
+				{% if prefs.logged_in %}<a href="/inbox" data-tab="inbox">{{ crate::i18n::t("Inbox") }}</a>{% endif %}
+				<a href="/settings" data-tab="settings" id="settings_link">{{ crate::i18n::t("You") }}</a>
 			</div>
 			<div id="links">
 				{% if prefs.disable_visit_reddit_confirmation != "on" %}
@@ -62,34 +62,34 @@
 				{% endif %}
 				{% if prefs.logged_in %}
 				<details id="user_menu">
-					<summary id="logged_in_user" title="Logged in as {{ prefs.username }}">u/{{ prefs.username }}</summary>
+					<summary id="logged_in_user" title="{{ crate::i18n::t1("Logged in as {0}", prefs.username) }}">u/{{ prefs.username }}</summary>
 					<div id="user_dropdown">
-						<a href="/user/{{ prefs.username }}">My profile</a>
-						<a href="/user/{{ prefs.username }}/saved">Saved on Reddit</a>
-						<a href="/user/{{ prefs.username }}/upvoted">Upvoted</a>
-						<a href="/user/{{ prefs.username }}/hidden">Hidden</a>
-						<a href="/inbox">Inbox</a>
+						<a href="/user/{{ prefs.username }}">{{ crate::i18n::t("My profile") }}</a>
+						<a href="/user/{{ prefs.username }}/saved">{{ crate::i18n::t("Saved on Reddit") }}</a>
+						<a href="/user/{{ prefs.username }}/upvoted">{{ crate::i18n::t("Upvoted") }}</a>
+						<a href="/user/{{ prefs.username }}/hidden">{{ crate::i18n::t("Hidden") }}</a>
+						<a href="/inbox">{{ crate::i18n::t("Inbox") }}</a>
 						<div class="dropdown-divider"></div>
 						{% for name in prefs.accounts %}
 						{% if name.as_str() != prefs.username.as_str() %}
 						<form action="/auth/switch" method="post">
 							<input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">
 							<input type="hidden" name="username" value="{{ name }}">
-							<button type="submit">Switch to u/{{ name }}</button>
-							<button type="submit" formaction="/auth/remove">Sign out u/{{ name }}</button>
+							<button type="submit">{{ crate::i18n::t1("Switch to u/{0}", name) }}</button>
+							<button type="submit" formaction="/auth/remove">{{ crate::i18n::t1("Sign out u/{0}", name) }}</button>
 						</form>
 						{% endif %}
 						{% endfor %}
-						<a href="/login">Add account</a>
+						<a href="/login">{{ crate::i18n::t("Add account") }}</a>
 						<form id="logout_form" method="POST" action="/logout">
 							<input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">
-							<button type="submit" id="logout_btn" title="Log out">Logout</button>
+							<button type="submit" id="logout_btn" title="{{ crate::i18n::t("Log out") }}">{{ crate::i18n::t("Logout") }}</button>
 						</form>
 					</div>
 				</details>
 				{% else %}
 					<a id="login_link" href="/login">
-						Sign in
+						{{ crate::i18n::t("Sign in") }}
 					</a>
 				{% endif %}
 
@@ -111,12 +111,12 @@
 		{% block footer %}
 			<footer>
 				<div class="footer-buttons">
-					<p><span id="version">v{{ env!("CARGO_PKG_VERSION") }}&emsp;</span><a href="/info" title="View instance information">ⓘ View instance info</a>&emsp;<a href="https://github.com/snapetech-org/redlibe" title="View code on GitHub">&lt;&gt; Code</a></p>
+					<p><span id="version">v{{ env!("CARGO_PKG_VERSION") }}&emsp;</span><a href="/info" title="{{ crate::i18n::t("View instance information") }}">ⓘ {{ crate::i18n::t("View instance info") }}</a>&emsp;<a href="https://github.com/snapetech-org/redlibe" title="{{ crate::i18n::t("View code on GitHub") }}">{{ crate::i18n::t("<> Code") }}</a></p>
 				</div>
 			</footer>
 		{% endblock %}
+		<script src="/i18n.js"></script>
 		<script src="/actions.js"></script>
-		<script src="/navigation.js"></script>
 		<script src="/library.js"></script>
 		<script src="/device.js"></script>
 		<script src="/media.js"></script>

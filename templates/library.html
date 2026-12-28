@@ -1,26 +1,26 @@
 {% extends "base.html" %}
 {% import "utils.html" as utils %}
-{% block title %}Saved · Redlibe{% endblock %}
+{% block title %}{{ crate::i18n::t("Saved · Redlibe") }}{% endblock %}
 {% block subscriptions %}{% call utils::sub_list("") %}{% endblock %}
 {% block content %}
 <section class="welcome" id="library">
-	<h1>Saved</h1>
-	<p>Bookmarks stay in this browser. Open the original discussion when you’re online.</p>
+	<h1>{{ crate::i18n::t("Saved") }}</h1>
+	<p>{{ crate::i18n::t("Bookmarks stay in this browser. Open the original discussion when you’re online.") }}</p>
 	<div class="source_tabs">
-		<button data-source="device" aria-pressed="true">On this device</button>
-		{% if crate::smart_feed::has_storage() %}<button data-source="server" data-url="/reader/saved">This server</button>{% endif %}
-		{% if prefs.logged_in %}<button data-source="reddit" data-url="/user/{{ prefs.username }}/saved">Reddit</button>{% endif %}
+		<button data-source="device" aria-pressed="true">{{ crate::i18n::t("On this device") }}</button>
+		{% if crate::smart_feed::has_storage() %}<button data-source="server" data-url="/reader/saved">{{ crate::i18n::t("This server") }}</button>{% endif %}
+		{% if prefs.logged_in %}<button data-source="reddit" data-url="/user/{{ prefs.username }}/saved">{{ crate::i18n::t("Reddit") }}</button>{% endif %}
 	</div>
-	<label for="saved-query">Search saved posts</label>
-	<input type="search" id="saved-query" placeholder="Title, community or tag">
+	<label for="saved-query">{{ crate::i18n::t("Search saved posts") }}</label>
+	<input type="search" id="saved-query" placeholder="{{ crate::i18n::t("Title, community or tag") }}">
 	<p id="saved-count" role="status"></p>
 	<div id="saved-list"></div>
-	<details id="saved-manage"><summary>Manage device bookmarks</summary>
-		<p>Export your links and tags before clearing browser data.</p>
-		<button id="export-bookmarks">Export bookmarks</button>
-		<label>Import bookmarks <input id="import-bookmarks" type="file" accept=".json,application/json"></label>
-		<button id="clear-bookmarks">Clear device bookmarks</button>
+	<details id="saved-manage"><summary>{{ crate::i18n::t("Manage device bookmarks") }}</summary>
+		<p>{{ crate::i18n::t("Export your links and tags before clearing browser data.") }}</p>
+		<button id="export-bookmarks">{{ crate::i18n::t("Export bookmarks") }}</button>
+		<label>{{ crate::i18n::t("Import bookmarks") }} <input id="import-bookmarks" type="file" accept=".json,application/json"></label>
+		<button id="clear-bookmarks">{{ crate::i18n::t("Clear device bookmarks") }}</button>
 	</details>
-	<noscript>Device bookmarks need JavaScript. {% if crate::smart_feed::has_storage() %}<a href="/reader/saved">Server bookmarks</a>{% endif %}</noscript>
+	<noscript>{{ crate::i18n::t("Device bookmarks need JavaScript.") }} {% if crate::smart_feed::has_storage() %}<a href="/reader/saved">{{ crate::i18n::t("Server bookmarks") }}</a>{% endif %}</noscript>
 </section>
 {% endblock %}

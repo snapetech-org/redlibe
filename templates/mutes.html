@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "utils.html" as utils %}
 
-{% block title %}Mute Rules{% endblock %}
+{% block title %}{{ crate::i18n::t("Mute Rules") }}{% endblock %}
 
 {% block subscriptions %}
   {% call utils::sub_list("") %}
@@ -10,12 +10,12 @@
 {% block body %}
 <div id="mutes_page">
   <div class="mutes_header">
-    <h1>Mute Rules</h1>
-    <p class="mutes_intro">Posts matching these rules are hidden from your reader feed.</p>
+    <h1>{{ crate::i18n::t("Mute Rules") }}</h1>
+    <p class="mutes_intro">{{ crate::i18n::t("Posts matching these rules are hidden from your reader feed.") }}</p>
   </div>
 
   {% if mutes.is_empty() %}
-    <p class="mutes_empty">No mute rules yet. Use the "Mute sub" / "Mute domain" buttons in the feed, or add a keyword mute below.</p>
+    <p class="mutes_empty">{{ crate::i18n::t("No mute rules yet. Use the \"Mute sub\" / \"Mute domain\" buttons in the feed, or add a keyword mute below.") }}</p>
   {% else %}
     <ul class="mutes_list">
       {% for m in &mutes %}
@@ -23,7 +23,7 @@
         <span class="mutes_type mutes_type_{{ m.rule_type }}">{{ m.rule_type }}</span>
         <span class="mutes_pattern">{{ m.pattern }}</span>
         {% if m.scope != "global" %}
-          <span class="mutes_scope" title="Scoped to channel">{{ m.scope }}</span>
+          <span class="mutes_scope" title="{{ crate::i18n::t("Scoped to channel") }}">{{ m.scope }}</span>
         {% endif %}
         {% if csrf != "" %}
         <form action="/action/unmute" method="POST" class="mutes_delete_form">
@@ -31,7 +31,7 @@
         <input type="hidden" name="csrf" value="{{ csrf }}">
           <input type="hidden" name="mute_id" value="{{ m.id }}">
           <input type="hidden" name="back" value="/mutes">
-          <button type="submit" class="mutes_delete_btn" title="Remove this mute rule">✕</button>
+          <button type="submit" class="mutes_delete_btn" title="{{ crate::i18n::t("Remove this mute rule") }}">✕</button>
         </form>
         {% endif %}
       </li>
@@ -41,34 +41,34 @@
 
   {% if csrf != "" %}
   <div class="mutes_add_section">
-    <h2>Add keyword mute</h2>
+    <h2>{{ crate::i18n::t("Add keyword mute") }}</h2>
     <form action="/action/mute_keyword" method="POST" class="mutes_add_form">
       <input type="hidden" name="return_to" value="{{ url }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">
-      <input type="text" name="pattern" class="form_input" placeholder="keyword to hide" maxlength="200" required>
-      <button type="submit" class="form_submit">Add</button>
+      <input type="text" name="pattern" class="form_input" placeholder="{{ crate::i18n::t("keyword to hide") }}" maxlength="200" required>
+      <button type="submit" class="form_submit">{{ crate::i18n::t("Add") }}</button>
     </form>
   </div>
 
   <div class="mutes_io_section">
-    <h2>Export / Import</h2>
-    <p><a href="/mutes/export.json" class="mutes_export_link">Download mutes.json</a></p>
+    <h2>{{ crate::i18n::t("Export / Import") }}</h2>
+    <p><a href="/mutes/export.json" class="mutes_export_link">{{ crate::i18n::t("Download mutes.json") }}</a></p>
     <details class="mutes_import_details">
-      <summary>Import from JSON</summary>
+      <summary>{{ crate::i18n::t("Import from JSON") }}</summary>
       <form action="/mutes/import" method="POST" class="mutes_import_form">
         <input type="hidden" name="return_to" value="{{ url }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <textarea name="json" class="mutes_import_textarea" rows="6" placeholder='[{"rule_type":"keyword","pattern":"foo"},...]'></textarea>
-        <button type="submit" class="form_submit">Import</button>
+        <button type="submit" class="form_submit">{{ crate::i18n::t("Import") }}</button>
       </form>
     </details>
   </div>
   {% endif %}
 
   <div class="mutes_back">
-    <a href="/reader/my-subs">← Back to feed</a>
+    <a href="/reader/my-subs">← {{ crate::i18n::t("Back to feed") }}</a>
     <span style="margin: 0 0.5rem;">·</span>
-    <a href="/stats">Reading stats</a>
+    <a href="/stats">{{ crate::i18n::t("Reading stats") }}</a>
   </div>
 </div>
 {% endblock %}

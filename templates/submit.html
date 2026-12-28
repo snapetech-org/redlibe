@@ -1,36 +1,36 @@
 {% extends "base.html" %}
 {% import "utils.html" as utils %}
 
-{% block title %}Submit to r/{{ sub }} - Redlibe{% endblock %}
+{% block title %}{{ crate::i18n::t1("Submit to r/{0}", sub) }} - Redlibe{% endblock %}
 {% block search %}{% call utils::search(["/r/", sub.as_str()].concat(), "") %}{% endblock %}
 {% block subscriptions %}{% call utils::sub_list(sub.as_str()) %}{% endblock %}
 
 {% block body %}
 <main>
 	<div id="column_one">
-		<h1>Submit to r/{{ sub }}</h1>
+		<h1>{{ crate::i18n::t1("Submit to r/{0}", sub) }}</h1>
 		{% if !error.is_empty() %}
 		<p class="error">{{ error }}</p>
 		{% endif %}
 		<form action="/r/{{ sub }}/submit" method="POST" id="submit_form">
 			<input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">
 			<input type="hidden" name="return_to" value="/r/{{ sub }}">
-			<label for="kind">Type</label>
+			<label for="kind">{{ crate::i18n::t("Type") }}</label>
 			<select name="kind" id="kind">
-				<option value="self">Text</option>
-				<option value="link">Link</option>
+				<option value="self">{{ crate::i18n::t("Text") }}</option>
+				<option value="link">{{ crate::i18n::t("Link") }}</option>
 			</select>
-			<label for="title">Title</label>
-			<input type="text" name="title" id="title" required maxlength="300" placeholder="Post title">
+			<label for="title">{{ crate::i18n::t("Title") }}</label>
+			<input type="text" name="title" id="title" required maxlength="300" placeholder="{{ crate::i18n::t("Post title") }}">
 			<div id="url_field">
-				<label for="url">URL</label>
-				<input type="url" name="url" id="url" placeholder="https://">
+				<label for="url">{{ crate::i18n::t("URL") }}</label>
+				<input type="url" name="url" id="url" placeholder="{{ crate::i18n::t("https://") }}">
 			</div>
 			<div id="text_field">
-				<label for="text">Text (optional for link)</label>
-				<textarea name="text" id="text" rows="12" placeholder="Post body (markdown supported)"></textarea>
+				<label for="text">{{ crate::i18n::t("Text (optional for link)") }}</label>
+				<textarea name="text" id="text" rows="12" placeholder="{{ crate::i18n::t("Post body (markdown supported)") }}"></textarea>
 			</div>
-			<button type="submit" class="submit">Submit</button>
+			<button type="submit" class="submit">{{ crate::i18n::t("Submit") }}</button>
 		</form>
 	</div>
 </main>

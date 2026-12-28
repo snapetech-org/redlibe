@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "utils.html" as utils %}
 
-{% block title %}Redlibe: search results - {{ params.q }}{% endblock %}
+{% block title %}{{ crate::i18n::t1("Redlibe: search results - {0}", params.q) }}{% endblock %}
 
 {% block subscriptions %}
 	{% call utils::sub_list("") %}
@@ -11,27 +11,27 @@
 	<div id="column_one">
 		<form id="search_sort">
 			<div class="search_widget_divider_box">
-				<input id="search" type="text" name="q" placeholder="Search" value="{{ params.q }}" title="Search redlib">
+				<input id="search" type="text" name="q" placeholder="{{ crate::i18n::t("Search") }}" value="{{ params.q }}" title="{{ crate::i18n::t("Search redlib") }}">
 				<div class="search_widget_divider_box">
 					{% if sub != "" %}
 					<div id="inside">
 						<input type="checkbox" name="restrict_sr" id="restrict_sr" {% if params.restrict_sr != "" %}checked{% endif %}>
-						<label for="restrict_sr" class="search_label">in r/{{ sub }}</label>
+						<label for="restrict_sr" class="search_label">{{ crate::i18n::t1("in {0}", ["r/", sub.as_str()].concat()) }}</label>
 					</div>
 					{% endif %}
 					{% if params.typed == "sr_user" %}<input type="hidden" name="type" value="sr_user">{% endif %}
-					<select id="sort_options" name="sort" title="Sort results by">
+					<select id="sort_options" name="sort" title="{{ crate::i18n::t("Sort results by") }}">
 						{% call utils::options(params.sort, ["relevance", "hot", "top", "new", "comments"], "") %}
 					</select>
 					{% if params.sort != "new" %}
-					<select id="timeframe" name="t" title="Timeframe"> 
+					<select id="timeframe" name="t" title="{{ crate::i18n::t("Timeframe") }}"> 
 						{% call utils::options(params.t, ["hour", "day", "week", "month", "year", "all"], "all") %}
 					</select>
 					{% endif %}
 				</div>
 			</div>
 
-			<button aria-label="Search" id="sort_submit" class="submit">
+			<button aria-label="{{ crate::i18n::t("Search") }}" id="sort_submit" class="submit">
 				<svg width="15" viewBox="0 0 110 100" fill="none" stroke-width="10" stroke-linecap="round">
 					<path d="M20 50 H100" />
 					<path d="M75 15 L100 50 L75 85" />
@@ -41,40 +41,40 @@
  		</form>
 
 		{% if recent_searches.len() > 0 %}
-		<p class="recent_searches">Recent: {% for r in recent_searches %}<a href="{{ r.url }}">{{ r.query|e }}</a>{% if !loop.last %} · {% endif %}{% endfor %}</p>
+		<p class="recent_searches">{{ crate::i18n::t("Recent:") }} {% for r in recent_searches %}<a href="{{ r.url }}">{{ r.query|e }}</a>{% if !loop.last %} · {% endif %}{% endfor %}</p>
 		{% endif %}
 		{% if saved_searches.len() > 0 %}
-		<p class="saved_searches">Saved: {% for s in saved_searches %}<a href="{{ s.url }}">{{ s.label|e }}</a>
+		<p class="saved_searches">{{ crate::i18n::t("Saved:") }} {% for s in saved_searches %}<a href="{{ s.url }}">{{ s.label|e }}</a>
 			<form action="/search-unsave" method="POST" style="display:inline;" class="inline_unsave">
 				<input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">
 				<input type="hidden" name="q" value="{{ s.query|e }}">
-				<button type="submit" title="Remove from saved">×</button>
+				<button type="submit" title="{{ crate::i18n::t("Remove from saved") }}">×</button>
 			</form>{% if !loop.last %} · {% endif %}{% endfor %}</p>
 		{% endif %}
 		{% if params.q != "" %}
-		<details><summary>Save this search</summary><form action="/search-save" method="POST" class="save_search_form">
+		<details><summary>{{ crate::i18n::t("Save this search") }}</summary><form action="/search-save" method="POST" class="save_search_form">
 			<input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">
 			<input type="hidden" name="q" value="{{ params.q|e }}">
-			<label for="save_search_name">Save this search</label>
-			<input type="text" name="name" id="save_search_name" placeholder="Optional name" maxlength="80">
-			<button type="submit">Save</button>
+			<label for="save_search_name">{{ crate::i18n::t("Save this search") }}</label>
+			<input type="text" name="name" id="save_search_name" placeholder="{{ crate::i18n::t("Optional name") }}" maxlength="80">
+			<button type="submit">{{ crate::i18n::t("Save") }}</button>
 		</form></details>
 		{% endif %}
 
 		{% if !is_filtered %}
 		{% if subreddits.len() > 0 || params.typed == "sr_user" %}
-		<h2>Communities</h2><div id="search_subreddits">
+		<h2>{{ crate::i18n::t("Communities") }}</h2><div id="search_subreddits">
 			{% if params.typed == "sr_user" %}
-			<a href="?q={{ params.q }}&sort={{ params.sort }}&t={{ params.t }}" class="search_subreddit" id="more_subreddits">← Back to post/comment results</a>
+			<a href="?q={{ params.q }}&sort={{ params.sort }}&t={{ params.t }}" class="search_subreddit" id="more_subreddits">← {{ crate::i18n::t("Back to post/comment results") }}</a>
 			{% endif %}
 			{% for subreddit in subreddits %}
 			<div class="community_match"><a href="/r/{{ subreddit.name }}" class="search_subreddit">
-				<div class="search_subreddit_left">{% if subreddit.icon != "" %}<img loading="lazy" src="{{ subreddit.icon|safe }}" alt="r/{{ subreddit.name }} icon">{% endif %}</div>
+				<div class="search_subreddit_left">{% if subreddit.icon != "" %}<img loading="lazy" src="{{ subreddit.icon|safe }}" alt="{{ crate::i18n::t1("Icon for r/{0}", subreddit.name) }}">{% endif %}</div>
 				<div class="search_subreddit_right">
 					<p class="search_subreddit_header"> 
 						<span class="search_subreddit_name">r/{{ subreddit.name }}</span>
 						<span class="dot">&bull;</span>
-						<span class="search_subreddit_members" title="{{ subreddit.subscribers.1 }} Members">{{ subreddit.subscribers.0 }} Members</span>
+						<span class="search_subreddit_members" title="{{ crate::i18n::t1("{0} Members", subreddit.subscribers.1) }}">{{ crate::i18n::t1("{0} Members", subreddit.subscribers.0) }}</span>
 					</p>
 					<p class="search_subreddit_description">{{ subreddit.description }}</p>
 				</div>
@@ -82,24 +82,24 @@
 			{% if !subreddit.name.is_empty() %}{% call utils::follow(subreddit.name) %}{% endif %}</div>
 			{% endfor %}
 			{% if params.typed != "sr_user" %}
-			<a href="?q={{ params.q }}&sort={{ params.sort }}&t={{ params.t }}&type=sr_user" class="search_subreddit" id="more_subreddits">More subreddit results →</a>
+			<a href="?q={{ params.q }}&sort={{ params.sort }}&t={{ params.t }}&type=sr_user" class="search_subreddit" id="more_subreddits">{{ crate::i18n::t("More subreddit results") }} →</a>
 			{% endif %}
 		</div>
 		{% endif %}
 		{% endif %}
 
 		{% if all_posts_hidden_nsfw %}
-		<span class="listing_warn">All posts are hidden because they are NSFW. Enable "Show NSFW posts" in settings to view.</span>
+		<span class="listing_warn">{{ crate::i18n::t("All posts are hidden because they are NSFW. Enable \"Show NSFW posts\" in settings to view.") }}</span>
 		{% endif %}
 
 		{% if no_posts %}
-			<center>No posts were found.</center>
+			<center>{{ crate::i18n::t("No posts were found.") }}</center>
 		{% endif %}
 
 		{% if all_posts_filtered %}
-			<span class="listing_warn">(All content on this page has been filtered)</span>
+			<span class="listing_warn">({{ crate::i18n::t("All content on this page has been filtered") }})</span>
 		{% else if is_filtered %}
-			<span class="listing_warn">(Content from r/{{ sub }} has been filtered)</span>
+			<span class="listing_warn">{{ crate::i18n::t1("(Content from r/{0} has been filtered)", sub) }}</span>
 		{% else if params.typed != "sr_user" %}
 			{% for post in posts %}
 				{% if post.flags.nsfw && prefs.show_nsfw != "on" %}
@@ -119,7 +119,7 @@
 						</div>
 						<details class="comment_right" open>
 							<summary class="comment_data">
-								<a class="comment_link" href="{{ post.permalink }}">COMMENT</a>
+								<a class="comment_link" href="{{ post.permalink }}">{{ crate::i18n::t("COMMENT") }}</a>
 								<span class="created" title="{{ post.created }}">{{ post.rel_time }}</span>
 							</summary>
 							<p class="comment_body">{{ post.body }}</p>
@@ -138,13 +138,13 @@
 			{% if params.before != "" %}
 			<a href="?q={{ params.q }}&restrict_sr={{ params.restrict_sr }}
 				&sort={{ params.sort }}&t={{ params.t }}
-				&before={{ params.before }}" accesskey="P">PREV</a>
+				&before={{ params.before }}" accesskey="P">{{ crate::i18n::t("PREV") }}</a>
 			{% endif %}
 
 			{% if params.after != "" %}
 			<a href="?q={{ params.q }}&restrict_sr={{ params.restrict_sr }}
 				&sort={{ params.sort }}&t={{ params.t }}
-				&after={{ params.after }}" accesskey="N">NEXT</a>
+				&after={{ params.after }}" accesskey="N">{{ crate::i18n::t("NEXT") }}</a>
 			{% endif %}
 		</footer>
 		{% endif %}

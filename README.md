@@ -8,7 +8,7 @@ Redlibe is a web and desktop reader for Reddit discussions. Start with a topic, 
 2. Choose **Follow** as a guest to add it to Home in this browser. **Join on Reddit** changes the connected account.
 3. Use **Latest** for recent posts or **Catch up** for a shorter selection. Expand related discussions or choose **Why this post?** to see the ranking reasons.
 4. Select **Save** on a post. Open **Saved** to search, tag and export device bookmarks. The separate **Save on Reddit** button updates your Reddit account.
-5. Open **You** to change the text size, appearance, activity history, media and offline options. Navigation and search offer English, French, Spanish and Arabic. Advanced controls remain in English.
+5. Open **You** to change the text size, appearance, activity history, media and offline options. The interface is available in 34 languages and follows your browser unless you pick one. Translations are machine drafts, so corrections are welcome. Reddit posts and comments are not translated.
 
 [Reading and account guide](features.md) · [Hosting](docs/self-hosting.md) · [Desktop](docs/desktop-distribution.md) · [Readiness and remaining checks](docs/READINESS.md)
 

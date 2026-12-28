@@ -1,6 +1,6 @@
 // Only public assets and a fixed signed-out document can enter this cache.
-const VERSION = "redlibe-shell-4";
-const FILES = ["/offline.html", "/style.css", "/library.js", "/manifest.json", "/Inter.var.woff2", "/logo.png", "/favicon.ico"];
+const VERSION = "redlibe-shell-5";
+const FILES = ["/offline.html", "/style.css", "/i18n.js", "/library.js", "/manifest.json", "/Inter.var.woff2", "/logo.png", "/favicon.ico"];
 self.addEventListener("install", event => event.waitUntil((async()=>{
 	const cache = await caches.open(VERSION);
 	await cache.addAll(FILES.map(path=>new Request(path,{credentials:"omit",cache:"reload"})));

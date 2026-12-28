@@ -249,7 +249,7 @@ pub async fn channels_edit(req: Request<Body>) -> Result<Response<Body>, String>
 				let rule: ChannelRule = serde_json::from_str(&row.rule_json).unwrap_or_default();
 				(row.title, rule)
 			}
-			None => return error(req, &format!("Channel '{}' not found.", slug)).await,
+			None => return error(req, &crate::i18n::t1("Channel '{0}' not found.", &slug)).await,
 		}
 	} else {
 		return info(req, "Local state not available.").await;

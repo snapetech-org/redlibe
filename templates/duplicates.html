@@ -22,17 +22,17 @@
 
         <!-- DUPLICATES -->
         {% if post.num_duplicates == 0 %}
-            <span class="listing_warn">(No duplicates found)</span>
+            <span class="listing_warn">({{ crate::i18n::t("No duplicates found") }})</span>
         {% else if post.flags.nsfw && prefs.show_nsfw != "on" %}
-            <span class="listing_warn">(Enable "Show NSFW posts" in <a href="/settings">settings</a> to show duplicates)</span>
+            <span class="listing_warn">{{ crate::i18n::link1("(Enable \"Show NSFW posts\" in <a0>settings</a0> to show duplicates)", "/settings")|safe }}</span>
         {% else %}
-            <div id="duplicates_msg"><h3>Duplicates</h3></div>
+            <div id="duplicates_msg"><h3>{{ crate::i18n::t("Duplicates") }}</h3></div>
             {% if num_posts_filtered > 0 %}
             <span class="listing_warn">
                 {% if all_posts_filtered %}
-                    (All posts have been filtered)
+                    ({{ crate::i18n::t("All posts have been filtered") }})
                 {% else %}
-                    (Some posts have been filtered)
+                    ({{ crate::i18n::t("Some posts have been filtered") }})
                 {% endif %}
             </span>
             {% endif %}
@@ -40,10 +40,10 @@
             <div id="sort">
                 <div id="sort_options">
                     <a {% if params.sort.is_empty() || params.sort.eq("num_comments") %}class="selected"{% endif %} href="?sort=num_comments">
-                        Number of comments
+                        {{ crate::i18n::t("Number of comments") }}
                     </a>
                     <a {% if params.sort.eq("new") %}class="selected"{% endif %} href="?sort=new">
-                        New
+                        {{ crate::i18n::t("New") }}
                     </a>
                 </div>
             </div>
@@ -89,9 +89,9 @@
                           {% else %}
                           &#x2022;
                           {% endif %}
-                        <span class="label"> Upvotes</span></div>
+                        <span class="label"> {{ crate::i18n::t("Upvotes") }}</span></div>
                         <div class="post_footer">
-                            <a href="{{ dup.permalink }}" class="post_comments" title="{{ dup.comments.1 }} comments">{{ dup.comments.0 }} comments</a>
+                            <a href="{{ dup.permalink }}" class="post_comments" title="{{ crate::i18n::t1("{0} comments", dup.comments.1) }}">{{ crate::i18n::t1("{0} comments", dup.comments.0) }}</a>
                         </div>
 
                 </div>
@@ -101,11 +101,11 @@
 
             <footer>
                 {% if params.before != "" %}
-                <a href="?before={{ params.before }}{% if !params.sort.is_empty() %}&sort={{ params.sort }}{% endif %}" accesskey="P">PREV</a>
+                <a href="?before={{ params.before }}{% if !params.sort.is_empty() %}&sort={{ params.sort }}{% endif %}" accesskey="P">{{ crate::i18n::t("PREV") }}</a>
                 {% endif %}
 
                 {% if params.after != "" %}
-                <a href="?after={{ params.after }}{% if !params.sort.is_empty() %}&sort={{ params.sort }}{% endif %}" accesskey="N">NEXT</a>
+                <a href="?after={{ params.after }}{% if !params.sort.is_empty() %}&sort={{ params.sort }}{% endif %}" accesskey="N">{{ crate::i18n::t("NEXT") }}</a>
                 {% endif %}
             </footer>
         {% endif %}

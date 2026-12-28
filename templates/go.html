@@ -1,14 +1,14 @@
 {% extends "base.html" %}
 {% import "utils.html" as utils %}
-{% block title %}Explore · Redlibe{% endblock %}
+{% block title %}{{ crate::i18n::t("Explore · Redlibe") }}{% endblock %}
 {% block subscriptions %}{% call utils::sub_list("") %}{% endblock %}
 {% block content %}
 <section class="welcome explore">
-	<h1>Find a community</h1>
-	<p>Search for a topic or paste a Reddit link.</p>
+	<h1>{{ crate::i18n::t("Find a community") }}</h1>
+	<p>{{ crate::i18n::t("Search for a topic or paste a Reddit link.") }}</p>
 	<form action="/search" role="search" id="topic-search">
-		<input id="search" aria-label="Search communities and posts" type="search" placeholder="Try gardening" name="q" required>
-		<button class="submit">Search</button>
+		<input id="search" aria-label="{{ crate::i18n::t("Search communities and posts") }}" type="search" placeholder="{{ crate::i18n::t("Try gardening") }}" name="q" required>
+		<button class="submit">{{ crate::i18n::t("Search") }}</button>
 	</form>
 	<div class="topics">
 		{% for topic in ["Gardening", "Cooking", "Gaming", "Technology", "Books", "Science", "Music", "Travel"] %}
@@ -16,21 +16,21 @@
 		{% endfor %}
 	</div>
 	{% if prefs.logged_in %}
-	<p>Joining a community changes your Reddit subscriptions.</p>
+	<p>{{ crate::i18n::t("Joining a community changes your Reddit subscriptions.") }}</p>
 	{% else %}
-	<p>Follow communities in this browser without a Reddit account. Clearing cookies removes your follows.</p>
+	<p>{{ crate::i18n::t("Follow communities in this browser without a Reddit account. Clearing cookies removes your follows.") }}</p>
 	{% endif %}
 	{% if !prefs.subscriptions.is_empty() %}
-	<h2>Following</h2>
+	<h2>{{ crate::i18n::t("Following") }}</h2>
 	{% for sub in prefs.subscriptions %}
 	<div class="community_heading"><a href="/r/{{ sub }}">r/{{ sub }}</a>{% call utils::follow(sub) %}</div>
 	{% endfor %}
 	{% endif %}
-	<details><summary>Go directly to a community</summary>
+	<details><summary>{{ crate::i18n::t("Go directly to a community") }}</summary>
 		<form action="/go" method="GET" id="go_form">
 			<label for="go_r">r/</label>
-			<input type="text" id="go_r" name="r" placeholder="Community name" maxlength="21" pattern="[a-zA-Z0-9_]+" required>
-			<button type="submit" class="submit">Go</button>
+			<input type="text" id="go_r" name="r" placeholder="{{ crate::i18n::t("Community name") }}" maxlength="21" pattern="[a-zA-Z0-9_]+" required>
+			<button type="submit" class="submit">{{ crate::i18n::t("Go") }}</button>
 		</form>
 	</details>
 </section>

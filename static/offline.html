@@ -2,13 +2,13 @@
 <head><title>Offline · Redlibe</title><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="/style.css"></head>
 <body data-account="">
-<main><section class="welcome" id="library"><h1>Offline</h1>
-<p>You can search guest bookmarks in this browser. Reconnect to open live discussions or access a signed-in profile.</p>
-<a href="/" class="primary_link">Try Home again</a>
+<main><section class="welcome" id="library"><h1 data-i18n>Offline</h1>
+<p data-i18n>You can search guest bookmarks in this browser. Reconnect to open live discussions or access a signed-in profile.</p>
+<a href="/" class="primary_link" data-i18n>Try Home again</a>
 <div id="app-notice" role="status" hidden></div>
-<label for="saved-query">Search bookmarks</label><input type="search" id="saved-query">
+<label for="saved-query" data-i18n>Search bookmarks</label><input type="search" id="saved-query">
 <p role="status" id="saved-count"></p><div id="saved-list"></div>
-<details id="saved-manage"><summary>Manage bookmarks</summary>
-<button id="export-bookmarks">Export bookmarks</button><input aria-label="Import bookmarks" type="file" id="import-bookmarks" accept=".json">
-<button id="clear-bookmarks">Clear bookmarks</button></details>
-</section></main><script src="/library.js"></script></body></html>
+<details id="saved-manage"><summary data-i18n>Manage bookmarks</summary>
+<button id="export-bookmarks" data-i18n>Export bookmarks</button><input data-i18n-label aria-label="Import bookmarks" type="file" id="import-bookmarks" accept=".json">
+<button id="clear-bookmarks" data-i18n>Clear bookmarks</button></details>
+</section></main><script src="/i18n.js"></script><script src="/library.js"></script></body></html>

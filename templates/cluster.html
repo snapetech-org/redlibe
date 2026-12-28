@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "utils.html" as utils %}
 
-{% block title %}Similar posts{% endblock %}
+{% block title %}{{ crate::i18n::t("Similar posts") }}{% endblock %}
 
 {% block subscriptions %}
   {% call utils::sub_list("") %}
@@ -10,13 +10,13 @@
 {% block body %}
 <div id="cluster_page">
   <div class="cluster_nav">
-    <a href="/reader/{{ channel_slug }}?lens={{ lens }}&preset={{ preset }}">← Back to feed</a>
+    <a href="/reader/{{ channel_slug }}?lens={{ lens }}&preset={{ preset }}">← {{ crate::i18n::t("Back to feed") }}</a>
   </div>
 
-  <h2>Similar posts <span class="cluster_count">({{ posts.len() }})</span></h2>
+  <h2>{{ crate::i18n::t("Similar posts") }} <span class="cluster_count">({{ posts.len() }})</span></h2>
 
   {% if posts.is_empty() %}
-  <p>Cluster not found or feed has changed. <a href="/reader/{{ channel_slug }}?lens={{ lens }}&preset={{ preset }}">Return to feed</a>.</p>
+  <p>{{ crate::i18n::t("Cluster not found or feed has changed.") }} <a href="/reader/{{ channel_slug }}?lens={{ lens }}&preset={{ preset }}">{{ crate::i18n::t("Return to feed") }}</a>.</p>
   {% else %}
   <div id="feed_items">
     {% for post in &posts %}
@@ -37,7 +37,7 @@
           {% endif %}
           <span class="feed_score">{{ post.score.0 }}</span>
           <span class="feed_time">{{ post.rel_time }}</span>
-          <span class="feed_comments">{{ post.comments.0 }} comments</span>
+          <span class="feed_comments">{{ crate::i18n::t1("{0} comments", post.comments.0) }}</span>
         </div>
       </div>
     </div>

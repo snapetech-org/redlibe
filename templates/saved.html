@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "utils.html" as utils %}
 
-{% block title %}Saved Posts{% endblock %}
+{% block title %}{{ crate::i18n::t("Saved Posts") }}{% endblock %}
 
 {% block subscriptions %}
   {% call utils::sub_list("") %}
@@ -9,19 +9,19 @@
 
 {% block body %}
 <div id="reader_header">
-  <strong>Saved Posts</strong>
+  <strong>{{ crate::i18n::t("Saved Posts") }}</strong>
   <div class="reader_lens_bar">
-    <a href="/reader/my-subs">Feed</a>
+    <a href="/reader/my-subs">{{ crate::i18n::t("Feed") }}</a>
     <span class="reader_lens_sep">·</span>
-    <a href="/mutes" class="reader_channels_link">Mutes</a>
+    <a href="/mutes" class="reader_channels_link">{{ crate::i18n::t("Mutes") }}</a>
     <span class="reader_lens_sep">·</span>
-    <a href="/channels" class="reader_channels_link">Channels</a>
+    <a href="/channels" class="reader_channels_link">{{ crate::i18n::t("Channels") }}</a>
   </div>
 </div>
 
 <div id="feed_items">
 {% if items.is_empty() %}
-  <p style="padding: 1rem; opacity: 0.65;">No saved posts yet. Use the "Save" button in the feed to bookmark posts here.</p>
+  <p style="padding: 1rem; opacity: 0.65;">{{ crate::i18n::t("No saved posts yet. Use the \"Save\" button in the feed to bookmark posts here.") }}</p>
 {% else %}
   {% for item in &items %}
   <div class="feed_item feed_item_saved" data-post-id="t3_{{ item.post_id }}" data-post-title="{{ item.title }}" data-post-community="{{ item.community }}" data-post-permalink="{{ item.permalink }}">
@@ -35,9 +35,9 @@
         <span class="feed_domain">{{ item.domain }}</span>
       {% endif %}
       <span class="feed_time">{{ item.rel_time }}</span>
-      <span>{{ item.score }} pts</span>
-      <span class="feed_comments">{{ item.comments }} comments</span>
-      <span class="feed_saved_label">saved {{ item.saved_at_display }} ago</span>
+      <span>{{ crate::i18n::t1("{0} pts", item.score) }}</span>
+      <span class="feed_comments">{{ crate::i18n::t1("{0} comments", item.comments) }}</span>
+      <span class="feed_saved_label">{{ crate::i18n::t1("saved {0} ago", item.saved_at_display) }}</span>
     </div>
     {% if csrf != "" %}
     <div class="feed_actions">
@@ -45,7 +45,7 @@
         <input type="hidden" name="return_to" value="{{ url }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <input type="hidden" name="post_id" value="{{ item.post_id }}">
-        <button type="submit" class="feed_action_btn">Unsave</button>
+        <button type="submit" class="feed_action_btn">{{ crate::i18n::t("Unsave") }}</button>
       </form>
     </div>
     </div>{# /feed_item_body #}

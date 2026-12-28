@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "utils.html" as utils %}
 
-{% block title %}Edit {{ title }}{% endblock %}
+{% block title %}{{ crate::i18n::t1("Edit {0}", title) }}{% endblock %}
 
 {% block subscriptions %}
   {% call utils::sub_list("") %}
@@ -10,12 +10,12 @@
 {% block body %}
 <div id="channel_edit_page">
   <div class="channel_edit_header">
-    <a href="/channels">← Channels</a>
+    <a href="/channels">← {{ crate::i18n::t("Channels") }}</a>
     <span class="channel_edit_sep">·</span>
-    <a href="/reader/{{ slug }}">View feed →</a>
+    <a href="/reader/{{ slug }}">{{ crate::i18n::t("View feed") }} →</a>
   </div>
 
-  <h2>Edit: {{ title }}</h2>
+  <h2>{{ crate::i18n::t1("Edit: {0}", title) }}</h2>
 
   {% if error != "" %}
   <p class="form_error">{{ error }}</p>
@@ -25,55 +25,55 @@
     <input type="hidden" name="csrf" value="{{ csrf }}">
 
     <div class="form_row">
-      <label class="form_label">Name
+      <label class="form_label">{{ crate::i18n::t("Name") }}
         <input type="text" name="title" class="form_input" value="{{ title }}" maxlength="100" required>
       </label>
     </div>
 
     <fieldset class="form_fieldset">
-      <legend>Sources</legend>
+      <legend>{{ crate::i18n::t("Sources") }}</legend>
       <div class="form_row">
         <label class="form_check">
           <input type="checkbox" name="sources_subscriptions" value="on"{% if rule.sources.subscriptions %} checked{% endif %}>
-          Include my subscriptions
+          {{ crate::i18n::t("Include my subscriptions") }}
         </label>
       </div>
       <div class="form_row">
-        <label class="form_label">Extra subreddits <span class="form_hint">(one per line)</span>
+        <label class="form_label">{{ crate::i18n::t("Extra subreddits") }} <span class="form_hint">({{ crate::i18n::t("one per line") }})</span>
           <textarea name="sources_subreddits" class="form_textarea" rows="4">{{ rule.sources.subreddits.join("\n") }}</textarea>
         </label>
       </div>
     </fieldset>
 
     <fieldset class="form_fieldset">
-      <legend>Gates</legend>
+      <legend>{{ crate::i18n::t("Gates") }}</legend>
       <div class="form_row form_row_inline">
-        <label class="form_label">Min comments
+        <label class="form_label">{{ crate::i18n::t("Min comments") }}
           <input type="number" name="gate_min_comments" class="form_input_sm" value="{{ rule.gates.min_comments }}" min="0">
         </label>
-        <label class="form_label">Min score
+        <label class="form_label">{{ crate::i18n::t("Min score") }}
           <input type="number" name="gate_min_score" class="form_input_sm" value="{{ rule.gates.min_score }}">
         </label>
-        <label class="form_label">Max age (hours)
+        <label class="form_label">{{ crate::i18n::t("Max age (hours)") }}
           <input type="number" name="gate_max_age_hours" class="form_input_sm" value="{{ rule.gates.max_age_hours }}" min="0">
         </label>
       </div>
     </fieldset>
 
     <fieldset class="form_fieldset">
-      <legend>Presentation</legend>
+      <legend>{{ crate::i18n::t("Presentation") }}</legend>
       <div class="form_row form_row_inline">
-        <label class="form_label">Clusters
+        <label class="form_label">{{ crate::i18n::t("Clusters") }}
           <select name="presentation_clusters" class="form_select">
-            <option value="on"{% if rule.presentation.clusters == "on" %} selected{% endif %}>On</option>
-            <option value="off"{% if rule.presentation.clusters == "off" %} selected{% endif %}>Off</option>
+            <option value="on"{% if rule.presentation.clusters == "on" %} selected{% endif %}>{{ crate::i18n::t("On") }}</option>
+            <option value="off"{% if rule.presentation.clusters == "off" %} selected{% endif %}>{{ crate::i18n::t("Off") }}</option>
           </select>
         </label>
-        <label class="form_label">Density
+        <label class="form_label">{{ crate::i18n::t("Density") }}
           <select name="presentation_density" class="form_select">
-            <option value="balanced"{% if rule.presentation.density == "balanced" %} selected{% endif %}>Balanced</option>
-            <option value="comfort"{% if rule.presentation.density == "comfort" %} selected{% endif %}>Comfortable</option>
-            <option value="dense"{% if rule.presentation.density == "dense" %} selected{% endif %}>Dense</option>
+            <option value="balanced"{% if rule.presentation.density == "balanced" %} selected{% endif %}>{{ crate::i18n::t("Balanced") }}</option>
+            <option value="comfort"{% if rule.presentation.density == "comfort" %} selected{% endif %}>{{ crate::i18n::t("Comfortable") }}</option>
+            <option value="dense"{% if rule.presentation.density == "dense" %} selected{% endif %}>{{ crate::i18n::t("Dense") }}</option>
           </select>
         </label>
       </div>
@@ -81,29 +81,29 @@
 
 
     <fieldset class="form_fieldset">
-      <legend>Filters</legend>
+      <legend>{{ crate::i18n::t("Filters") }}</legend>
       <div class="form_row">
-        <label class="form_label">Include keywords <span class="form_hint">(title must match at least one; one per line)</span>
+        <label class="form_label">{{ crate::i18n::t("Include keywords") }} <span class="form_hint">({{ crate::i18n::t("title must match at least one; one per line") }})</span>
           <textarea name="filters_include_keywords" class="form_textarea" rows="2">{{ rule.filters.include_keywords.join("\n") }}</textarea>
         </label>
       </div>
       <div class="form_row">
-        <label class="form_label">Exclude keywords <span class="form_hint">(hide if title matches any)</span>
+        <label class="form_label">{{ crate::i18n::t("Exclude keywords") }} <span class="form_hint">({{ crate::i18n::t("hide if title matches any") }})</span>
           <textarea name="filters_exclude_keywords" class="form_textarea" rows="2">{{ rule.filters.exclude_keywords.join("\n") }}</textarea>
         </label>
       </div>
       <div class="form_row">
-        <label class="form_label">Allow domains only <span class="form_hint">(blank = all)</span>
+        <label class="form_label">{{ crate::i18n::t("Allow domains only") }} <span class="form_hint">({{ crate::i18n::t("blank = all") }})</span>
           <textarea name="filters_domains_allow" class="form_textarea" rows="2">{{ rule.filters.domains_allow.join("\n") }}</textarea>
         </label>
       </div>
       <div class="form_row">
-        <label class="form_label">Block domains
+        <label class="form_label">{{ crate::i18n::t("Block domains") }}
           <textarea name="filters_domains_block" class="form_textarea" rows="2">{{ rule.filters.domains_block.join("\n") }}</textarea>
         </label>
       </div>
       <div class="form_row">
-        <label class="form_label">Media types
+        <label class="form_label">{{ crate::i18n::t("Media types") }}
           <div class="form_check_group" id="edit_media_types">
             {% for mt in ["self", "link", "image", "video", "gif", "gallery"] %}
             <label class="form_check"><input type="checkbox" class="media_type_cb" value="{{ mt }}"{% if rule.filters.media_types.contains(&mt.to_string()) %} checked{% endif %}> {{ mt }}</label>
@@ -115,19 +115,19 @@
       <div class="form_row">
         <label class="form_label">NSFW
           <select name="filters_nsfw" class="form_select">
-            <option value="hide"{% if rule.filters.nsfw == "hide" %} selected{% endif %}>Hide</option>
-            <option value="blur"{% if rule.filters.nsfw == "blur" %} selected{% endif %}>Blur</option>
-            <option value="show"{% if rule.filters.nsfw == "show" %} selected{% endif %}>Show</option>
+            <option value="hide"{% if rule.filters.nsfw == "hide" %} selected{% endif %}>{{ crate::i18n::t("Hide") }}</option>
+            <option value="blur"{% if rule.filters.nsfw == "blur" %} selected{% endif %}>{{ crate::i18n::t("Blur") }}</option>
+            <option value="show"{% if rule.filters.nsfw == "show" %} selected{% endif %}>{{ crate::i18n::t("Show") }}</option>
           </select>
         </label>
       </div>
     </fieldset>
 
     <div class="form_actions">
-      <button type="submit" class="form_submit">Save Changes</button>
-      <form action="/channels/{{ slug }}/delete" method="POST" class="channel_delete_inline" data-confirm="Delete this channel?">
+      <button type="submit" class="form_submit">{{ crate::i18n::t("Save Changes") }}</button>
+      <form action="/channels/{{ slug }}/delete" method="POST" class="channel_delete_inline" data-confirm="{{ crate::i18n::t("Delete this channel?") }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <button type="submit" class="channel_delete_btn">Delete Channel</button>
+        <button type="submit" class="channel_delete_btn">{{ crate::i18n::t("Delete Channel") }}</button>
       </form>
     </div>
   </form>

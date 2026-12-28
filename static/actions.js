@@ -105,22 +105,22 @@
 			const draft = JSON.parse(sessionStorage.getItem(key));
 			if (draft) {
 				for (const f of fields) if (typeof draft[f.name] === "string") f.value = draft[f.name];
-				feedback(form, "Draft restored in this tab.");
+				feedback(form, T("Draft restored in this tab."));
 				const label = form.closest("details")?.querySelector("summary");
-				if (label) label.append(" · Draft");
+				if (label) label.append(" · " + T("Draft"));
 			}
 		} catch (_) { /* editor remains usable without storage */ }
 		form.addEventListener("input", () => {
 			try {
 				sessionStorage.setItem(key, JSON.stringify(Object.fromEntries(fields.map(f => [f.name, f.value]))));
-			} catch (_) { feedback(form, "Draft storage unavailable. Keep this tab open."); }
+			} catch (_) { feedback(form, T("Draft storage unavailable. Keep this tab open.")); }
 		});
 	});
 	updateType();
 	document.addEventListener("submit", async event => {
 		const form = event.target;
 		if (event.defaultPrevented || !(form instanceof HTMLFormElement)) return;
-		const confirmation = form.dataset.confirm || (form.querySelector('input[name="action"][value="delete"]') && "Permanently delete this content?");
+		const confirmation = form.dataset.confirm || (form.querySelector('input[name="action"][value="delete"]') && T("Permanently delete this content?"));
 		if (confirmation && !confirm(confirmation)) { event.preventDefault(); return; }
 		const path = form.getAttribute("action");
 		if (!drafts.has(form) && !["/vote", "/save", "/edit", "/comment", "/block", "/report", "/inbox/read", "/inbox/read-all"].includes(path)) return;
@@ -135,12 +135,12 @@
 		try {
 			const res = await fetch(path, {method: "POST", body: data, headers: {"X-Redlibe-Action":"1"}, redirect:"error"});
 			if (res.status !== 204) {
-				feedback(form, res.status === 422 ? await res.text() : "Couldn’t confirm this change. Check your sign-in and retry.", "alert");
+				feedback(form, res.status === 422 ? await res.text() : T("Couldn’t confirm this change. Check your sign-in and retry."), "alert");
 				return;
 			}
 			if (drafts.has(form)) try { sessionStorage.removeItem(drafts.get(form)); } catch (_) {}
 			if (path === "/block" || path === "/report") {
-				feedback(form, path === "/block" ? "Blocked on Reddit." : "Report sent to Reddit.");
+				feedback(form, path === "/block" ? T("Blocked on Reddit.") : T("Report sent to Reddit."));
 				submitter.hidden = true;
 			} else if (path === "/vote") {
 				for (const btn of form.querySelectorAll("button[name=dir]")) {
@@ -149,13 +149,13 @@
 					btn.value = active ? "0" : dir;
 					btn.setAttribute("aria-pressed", String(active));
 				}
-				feedback(form, data.get("dir") === "0" ? "Vote removed" : "Voted");
+				feedback(form, data.get("dir") === "0" ? T("Vote removed") : T("Voted"));
 			} else if (path === "/save") {
 				const saved = data.get("action") === "save";
 				const button = form.querySelector("button");
 				button.value = saved ? "unsave" : "save";
 				button.setAttribute("aria-pressed", String(saved));
-				button.textContent = saved ? "Saved on Reddit" : "Save on Reddit";
+				button.textContent = saved ? T("Saved on Reddit") : T("Save on Reddit");
 				if (!saved && location.pathname.endsWith("/saved")) form.closest(".post")?.remove();
 			} else {
 				const next = new URL(res.headers.get("X-Redlibe-Location") || "/", location.origin);
@@ -163,7 +163,7 @@
 				else location.reload();
 			}
 		} catch (_) {
-			feedback(form, "Connection lost. Check whether the change appeared before retrying.", "alert");
+			feedback(form, T("Connection lost. Check whether the change appeared before retrying."), "alert");
 		} finally {
 			controls.forEach(el => el.disabled = false);
 			form.removeAttribute("aria-busy");
@@ -205,7 +205,7 @@ for (const link of document.querySelectorAll('a[href="/login"]')) {
 			const toggle = open => {
 				others.forEach(el => el.hidden = !open);
 				btn.setAttribute("aria-expanded", String(open));
-				btn.textContent = open ? "Hide related discussions" : "Show " + others.length + " similar";
+				btn.textContent = open ? T("Hide related discussions") : T("Show {0} similar", others.length);
 			};
 			toggle(false);
 			btn.onclick = () => toggle(others[0].hidden);

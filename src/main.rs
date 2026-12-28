@@ -349,9 +349,7 @@ async fn main() {
 	app
 		.at("/device.js")
 		.get(|_| resource(include_str!("../static/device.js"), "text/javascript", false).boxed());
-	app
-		.at("/navigation.js")
-		.get(|_| resource(include_str!("../static/navigation.js"), "text/javascript", false).boxed());
+	app.at("/i18n.js").get(|r| redlib::i18n::script(r).boxed());
 	app.at("/media.js").get(|_| resource(include_str!("../static/media.js"), "text/javascript", false).boxed());
 	app
 		.at("/library.js")

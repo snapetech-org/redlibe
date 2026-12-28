@@ -41,11 +41,11 @@
 		palette.hidden = true;
 		palette.innerHTML =
 			'<div class="power_palette_backdrop" data-close="1"></div>' +
-			'<div class="power_palette_panel" role="dialog" aria-modal="true" aria-label="Command palette">' +
+			'<div class="power_palette_panel" role="dialog" aria-modal="true" aria-label="' + T("Command palette") + '">' +
 			'<div class="power_palette_header">' +
-			'<input id="power_palette_input" type="search" placeholder="Command palette (Ctrl/Cmd+K)" autocomplete="off">' +
+			'<input id="power_palette_input" type="search" placeholder="' + T("Command palette (Ctrl/Cmd+K)") + '" autocomplete="off">' +
 			'</div>' +
-			'<div class="power_palette_help">Feed: j/k move, o open, r read, s save, a archive | Comments: j/k, [ ] collapse/expand | g+r reader, g+c channels, g+h home | Ctrl+K palette</div>' +
+			'<div class="power_palette_help">' + T("Feed: j/k move, o open, r read, s save, a archive | Comments: j/k, [ ] collapse/expand | g+r reader, g+c channels, g+h home | Ctrl+K palette") + '</div>' +
 			'<ul id="power_palette_list" class="power_palette_list" role="listbox"></ul>' +
 			'</div>';
 		document.body.appendChild(palette);
@@ -81,18 +81,18 @@
 
 	function refreshPaletteCommands() {
 		var cmds = [
-			{ label: "Go: Home", href: "/" },
-			{ label: "Go: Popular", href: "/r/popular" },
-			{ label: "Go: All", href: "/r/all" },
-			{ label: "Go: Settings", href: "/settings" },
-			{ label: "Action: Focus Search", action: "focus-search" }
+			{ label: T("Go: Home"), href: "/" },
+			{ label: T("Go: Popular"), href: "/r/popular" },
+			{ label: T("Go: All"), href: "/r/all" },
+			{ label: T("Go: Settings"), href: "/settings" },
+			{ label: T("Action: Focus Search"), action: "focus-search" }
 		];
-		cmds.push({ label: "Go to Saved", href: "/saved" });
+		cmds.push({ label: T("Go to Saved"), href: "/saved" });
 		var loginLink = document.getElementById("login_link");
-		if (loginLink) cmds.push({ label: "Go: Login", href: loginLink.getAttribute("href") || "/login" });
+		if (loginLink) cmds.push({ label: T("Go: Login"), href: loginLink.getAttribute("href") || "/login" });
 		window.RedlibeLibrary.load().forEach(function(item) {
 			var tags = item.tags && item.tags.length ? " [" + item.tags.join(", ") + "]" : "";
-			cmds.push({ label: "Read later: " + (item.title || item.permalink) + tags, href: item.permalink });
+			cmds.push({ label: T("Read later: {0}", item.title || item.permalink) + tags, href: item.permalink });
 		});
 		paletteCommands = cmds;
 		renderPaletteList();
@@ -117,7 +117,7 @@
 		if (!paletteList.children.length) {
 			var empty = document.createElement("li");
 			empty.className = "power_palette_empty";
-			empty.textContent = "No matching commands";
+			empty.textContent = T("No matching commands");
 			paletteList.appendChild(empty);
 		}
 	}
@@ -241,17 +241,17 @@
 				var alt = video.querySelector('source[type="application/vnd.apple.mpegurl"]');
 				var hls = alt ? (alt.getAttribute("src") || "") : "";
 				var message = document.createElement("strong");
-				message.textContent = "Video playback failed here.";
+				message.textContent = T("Video playback failed here.");
 				var retry = document.createElement("button");
 				retry.type = "button";
 				retry.className = "vf_retry";
-				retry.textContent = "Retry";
+				retry.textContent = T("Retry");
 				wrap.append(message, " ", retry);
 
 				[
-					[permalink, "Open post"],
-					[direct, "Open MP4", "nofollow"],
-					[hls, "Open HLS", "nofollow"]
+					[permalink, T("Open post")],
+					[direct, T("Open MP4"), "nofollow"],
+					[hls, T("Open HLS"), "nofollow"]
 				].forEach(function(link) {
 					var url = webUrl(link[0]);
 					if (!url) return;
@@ -281,11 +281,11 @@
 		var panel = document.createElement("div");
 		panel.className = "settings_profiles_panel";
 		panel.innerHTML =
-			'<h3>Profiles</h3>' +
-			'<p>Save local profiles for subscriptions/filters/preferences (work, news, hobbies) without a Reddit account.</p>' +
+			'<h3>' + T("Profiles") + '</h3>' +
+			'<p>' + T("Save local profiles for subscriptions/filters/preferences (work, news, hobbies) without a Reddit account.") + '</p>' +
 			'<div class="settings_profiles_actions">' +
-			'<input type="text" id="settings_profile_name" placeholder="Profile name (e.g. Work)">' +
-			'<button type="button" id="settings_profile_save">Save current profile</button>' +
+			'<input type="text" id="settings_profile_name" placeholder="' + T("Profile name (e.g. Work)") + '">' +
+			'<button type="button" id="settings_profile_save">' + T("Save current profile") + '</button>' +
 			'</div>' +
 			'<div id="settings_profiles_list" class="settings_profiles_list"></div>';
 		note.prepend(panel);
@@ -295,7 +295,7 @@
 			var profiles = loadProfiles();
 			list.innerHTML = "";
 			if (!profiles.length) {
-				list.innerHTML = '<p class="settings_profiles_empty">No profiles yet.</p>';
+				list.innerHTML = '<p class="settings_profiles_empty">' + T("No profiles yet.") + '</p>';
 				return;
 			}
 			profiles.forEach(function(p) {
@@ -304,11 +304,11 @@
 				row.innerHTML =
 					'<div class="settings_profile_meta"><strong></strong><span></span></div>' +
 					'<div class="settings_profile_buttons">' +
-					'<button type="button" class="apply">Apply</button>' +
-					'<button type="button" class="rename">Rename</button>' +
-					'<button type="button" class="delete">Delete</button>' +
+					'<button type="button" class="apply">' + T("Apply") + '</button>' +
+					'<button type="button" class="rename">' + T("Rename") + '</button>' +
+					'<button type="button" class="delete">' + T("Delete") + '</button>' +
 					'</div>';
-				row.querySelector("strong").textContent = p.name || "Unnamed";
+				row.querySelector("strong").textContent = p.name || T("Unnamed");
 				row.querySelector("span").textContent = new Date(p.updatedAt || p.createdAt || Date.now()).toLocaleString();
 				row.querySelector(".apply").addEventListener("click", function() {
 					var restoreUrl = new URL("/settings/restore/", window.location.origin);
@@ -316,7 +316,7 @@
 					window.location.assign(restoreUrl.href);
 				});
 				row.querySelector(".rename").addEventListener("click", function() {
-					var next = window.prompt("Rename profile", p.name || "");
+					var next = window.prompt(T("Rename profile"), p.name || "");
 					if (!next) return;
 					p.name = next.trim();
 					p.updatedAt = Date.now();
@@ -325,7 +325,7 @@
 					refreshPaletteCommands();
 				});
 				row.querySelector(".delete").addEventListener("click", function() {
-					if (!window.confirm("Delete profile \"" + (p.name || "Unnamed") + "\"?")) return;
+					if (!window.confirm(T("Delete profile \"{0}\"?", p.name || T("Unnamed")))) return;
 					saveProfiles(profiles.filter(function(x) { return x.id !== p.id; }));
 					renderProfiles();
 					refreshPaletteCommands();
@@ -337,11 +337,11 @@
 		panel.querySelector("#settings_profile_save").addEventListener("click", function() {
 			var encoded = current ? (current.value || "") : "";
 			if (!encoded) {
-				window.alert("Could not read current settings blob on this page.");
+				window.alert(T("Could not read current settings blob on this page."));
 				return;
 			}
 			var input = panel.querySelector("#settings_profile_name");
-			var name = (input.value || "").trim() || "Profile " + new Date().toLocaleTimeString();
+			var name = (input.value || "").trim() || T("Profile {0}", new Date().toLocaleTimeString(redlibeLanguage));
 			var profiles = loadProfiles();
 			var existing = profiles.find(function(x) { return x.name === name; });
 			if (existing) {
@@ -390,7 +390,7 @@
 		const input = document.getElementById("add_feed_input");
 		const pending = new Set();
 		async function change(sub, on, trigger) {
-			if (!/^[a-zA-Z0-9_-]{1,32}$/.test(sub)) { notice("Enter a community name."); return; }
+			if (!/^[a-zA-Z0-9_-]{1,32}$/.test(sub)) { notice(T("Enter a community name.")); return; }
 			if (pending.has(sub)) return;
 			pending.add(sub);
 			trigger.disabled = true;
@@ -399,14 +399,13 @@
 				const response = await fetch(path, {method:"POST", headers:{"X-Redlibe-Action":"1"}, redirect:"error",
 					body:new URLSearchParams({csrf_token:document.querySelector("#logout_form input[name=csrf_token]")?.value || ""})});
 				if (response.status !== 204) throw new Error();
-				const label = joined ? (on ? "Joined on Reddit" : "Join on Reddit") : (on ? "Following" : "Follow");
+				const label = joined ? (on ? T("Joined on Reddit") : T("Join on Reddit")) : (on ? T("Following") : T("Follow"));
 				document.querySelectorAll(".follow_form").forEach(form => {
 					if (form.dataset.community.toLowerCase() !== sub.toLowerCase()) return;
 					form.action = "/r/" + encodeURIComponent(sub) + (on ? "/unsubscribe" : "/subscribe");
 					const btn = form.querySelector("button");
 					btn.setAttribute("aria-pressed", String(on));
 					btn.textContent = label;
-					window.redlibeLabel?.(btn,label);
 				});
 				let row;
 				document.querySelectorAll(".feed_unsub_btn").forEach(btn => {
@@ -423,16 +422,16 @@
 					remove.type = "button";
 					remove.className = "feed_unsub_btn";
 					remove.dataset.sub = sub;
-					remove.setAttribute("aria-label","Unfollow " + sub);
+					remove.setAttribute("aria-label",T("Unfollow {0}", sub));
 					remove.textContent = "×";
 					wrap.append(link,remove);
 					document.getElementById("add_feed_panel").before(wrap);
 				}
 				if (input) input.value = "";
 				document.querySelector(".feed_sync_hint")?.remove();
-				notice((on ? "Added " : "Removed ") + "r/" + sub + (joined ? " on Reddit." : " in this browser."), () => change(sub, !on, trigger));
+				notice(on ? (joined ? T("Added r/{0} on Reddit.", sub) : T("Added r/{0} in this browser.", sub)) : (joined ? T("Removed r/{0} on Reddit.", sub) : T("Removed r/{0} in this browser.", sub)), () => change(sub, !on, trigger));
 			} catch (_) {
-				notice("Couldn’t update r/" + sub + ". Check the name and try again.");
+				notice(T("Couldn’t update r/{0}. Check the name and try again.", sub));
 			} finally {
 				pending.delete(sub);
 				trigger.disabled = false;
@@ -715,9 +714,9 @@
 		wrap.className = "feed_search_wrap";
 		var input = document.createElement("input");
 		input.type = "search";
-		input.placeholder = "Filter posts… (/)";
+		input.placeholder = T("Filter posts… (/)");
 		input.className = "feed_search_input";
-		input.setAttribute("aria-label", "Filter posts");
+		input.setAttribute("aria-label", T("Filter posts"));
 		wrap.appendChild(input);
 		header.appendChild(wrap);
 
@@ -765,7 +764,7 @@
 				var badge = document.createElement("span");
 				badge.className = "inbox_nav_badge";
 				badge.textContent = count > 0 ? (count > 99 ? "99+" : String(count)) : "●";
-				badge.setAttribute("aria-label", count > 0 ? count + " unread messages" : "Unread messages");
+				badge.setAttribute("aria-label", count > 0 ? T("{0} unread messages", count) : T("Unread messages"));
 				const inbox = document.querySelector('[data-tab="inbox"]');
 				(inbox || userMenu).appendChild(badge);
 			})

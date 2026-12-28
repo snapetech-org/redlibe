@@ -338,8 +338,8 @@ pub async fn community(req: Request<Body>) -> Result<Response<Body>, String> {
 			}
 			Err(msg) => match msg.as_str() {
 				"quarantined" | "gated" => Ok(quarantine(&req, sub_name, &msg)),
-				"private" => error(req, &format!("r/{sub_name} is a private community")).await,
-				"banned" => error(req, &format!("r/{sub_name} has been banned from Reddit")).await,
+				"private" => error(req, &crate::i18n::t1("r/{0} is a private community", &sub_name)).await,
+				"banned" => error(req, &crate::i18n::t1("r/{0} has been banned from Reddit", &sub_name)).await,
 				_ => error(req, &msg).await,
 			},
 		}
@@ -349,7 +349,7 @@ pub async fn community(req: Request<Body>) -> Result<Response<Body>, String> {
 pub fn quarantine(req: &Request<Body>, sub: String, restriction: &str) -> Response<Body> {
 	let wall = WallTemplate {
 		title: format!("r/{sub} is {restriction}"),
-		msg: "Please click the button below to continue to this subreddit.".to_string(),
+		msg: crate::i18n::t("Please click the button below to continue to this subreddit."),
 		url: req.uri().to_string(),
 		sub,
 		prefs: Preferences::new(req),

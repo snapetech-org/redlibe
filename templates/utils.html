@@ -1,7 +1,7 @@
 {% macro options(current, values, default) -%}
 	{% for value in values %}
 		<option value="{{ value }}" {% if current == value.to_string() || (current == "" && value.to_string() == default.to_string()) %}selected{% endif %}>
-			{{ format!("{}{}", value.get(0..1).unwrap_or_default().to_uppercase(), value.get(1..).unwrap_or_default()) }}
+			{{ crate::i18n::choice(value.as_ref()) }}
 		</option>
 	{% endfor %}
 {%- endmacro %}
@@ -9,21 +9,21 @@
 {% macro sort(root, methods, selected) -%}
 	{% for method in methods %}
 		<a {% if method.to_string() == selected.to_string() %}class="selected"{% endif %} href="{{ root }}/{{ method }}">
-			{{ format!("{}{}", method.get(0..1).unwrap_or_default().to_uppercase(), method.get(1..).unwrap_or_default()) }}
+			{{ crate::i18n::choice(method.as_ref()) }}
 		</a>
 	{% endfor %}
 {%- endmacro %}
 
 {% macro search(root, search) -%}
 <form action="{% if root != "/r/" && !root.is_empty() %}{{ root }}{% endif %}/search" id="searchbox">
-	<input id="search" type="text" name="q" placeholder="Search communities and posts" aria-label="Search communities and posts" value="{{ search }}">
+	<input id="search" type="text" name="q" placeholder="{{ crate::i18n::t("Search communities and posts") }}" aria-label="{{ crate::i18n::t("Search communities and posts") }}" value="{{ search }}">
 	{% if root != "/r/" && !root.is_empty() %}
 	<div id="inside">
 		<input type="checkbox" name="restrict_sr" id="restrict_sr" checked>
-		<label for="restrict_sr" class="search_label" title="Restrict search to this subreddit">in {{ root }}</label>
+		<label for="restrict_sr" class="search_label" title="{{ crate::i18n::t("Restrict search to this subreddit") }}">{{ crate::i18n::t1("in {0}", root) }}</label>
 	</div>
 	{% endif %}
-	<button class="submit" aria-label="Search">
+	<button class="submit" aria-label="{{ crate::i18n::t("Search") }}">
 		<svg width="15" viewBox="0 0 110 100" fill="none" stroke-width="10" stroke-linecap="round">
 			<path d="M20 50 H100" />
 			<path d="M75 15 L100 50 L75 85" />
@@ -41,107 +41,107 @@
 <form class="follow_form" action="/r/{{ name }}/{% if prefs.subscriptions.contains(name) %}unsubscribe{% else %}subscribe{% endif %}" method="post" data-community="{{ name }}">
 	<input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">
 	<button type="submit" class="follow_btn" aria-pressed="{{ prefs.subscriptions.contains(name) }}">
-		{% if prefs.logged_in %}{% if prefs.subscriptions.contains(name) %}Joined on Reddit{% else %}Join on Reddit{% endif %}
-		{% else %}{% if prefs.subscriptions.contains(name) %}Following{% else %}Follow{% endif %}{% endif %}
+		{% if prefs.logged_in %}{% if prefs.subscriptions.contains(name) %}{{ crate::i18n::t("Joined on Reddit") }}{% else %}{{ crate::i18n::t("Join on Reddit") }}{% endif %}
+		{% else %}{% if prefs.subscriptions.contains(name) %}{{ crate::i18n::t("Following") }}{% else %}{{ crate::i18n::t("Follow") }}{% endif %}{% endif %}
 	</button>
 </form>
 {%- endmacro %}
 
 {% macro sub_list(current) -%}
 	<details id="feeds">
-		<summary>Feeds</summary>
+		<summary>{{ crate::i18n::t("Feeds") }}</summary>
 		<div id="feed_list">
-			<p>MAIN FEEDS</p>
-			<a href="/">Home</a>
-			<a href="/reader/my-subs?preset=catchup&amp;clusters=on" id="reader_link">Catch up</a>
-			<a href="/explore">Find a community</a>
+			<p>{{ crate::i18n::t("MAIN FEEDS") }}</p>
+			<a href="/">{{ crate::i18n::t("Home") }}</a>
+			<a href="/reader/my-subs?preset=catchup&amp;clusters=on" id="reader_link">{{ crate::i18n::t("Catch up") }}</a>
+			<a href="/explore">{{ crate::i18n::t("Find a community") }}</a>
 			{% if prefs.remove_default_feeds != "on" %}
-				<a href="/r/popular">Popular</a>
-				<a href="/r/all">All</a>
+				<a href="/r/popular">{{ crate::i18n::t("Popular") }}</a>
+				<a href="/r/all">{{ crate::i18n::t("All") }}</a>
 			{% endif %}
-			<p>SUBSCRIPTIONS{% if prefs.logged_in %}<form action="/action/sync_subscriptions" method="POST" style="display:inline;margin-left:auto;"><input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}"><button type="submit" class="feed_sync_btn" title="Re-sync from Reddit">↻</button></form>{% endif %}</p>
+			<p>{{ crate::i18n::t("SUBSCRIPTIONS") }}{% if prefs.logged_in %}<form action="/action/sync_subscriptions" method="POST" style="display:inline;margin-left:auto;"><input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}"><button type="submit" class="feed_sync_btn" title="{{ crate::i18n::t("Re-sync from Reddit") }}">↻</button></form>{% endif %}</p>
 			{% for sub in prefs.subscriptions %}
 				<span class="feed_sub_row">
 					<a href="/r/{{ sub }}" {% if sub == current %}class="selected"{% endif %}>{{ sub }}</a>
-					<button class="feed_unsub_btn" data-sub="{{ sub }}" aria-label="Unfollow {{ sub }}">×</button>
+					<button class="feed_unsub_btn" data-sub="{{ sub }}" aria-label="{{ crate::i18n::t1("Unfollow {0}", sub) }}">×</button>
 				</span>
 			{% endfor %}
 			{% if prefs.subscriptions.is_empty() && prefs.logged_in %}
-				<span class="feed_sync_hint">No subscriptions. Click ↻ to sync from Reddit.</span>
+				<span class="feed_sync_hint">{{ crate::i18n::t("No subscriptions. Click ↻ to sync from Reddit.") }}</span>
 			{% endif %}
 			<details id="add_feed_panel">
-				<summary id="add_feed_btn">+ Add community</summary>
+				<summary id="add_feed_btn">{{ crate::i18n::t("+ Add community") }}</summary>
 				<form id="add_feed_form">
-					<input id="add_feed_input" type="text" aria-label="Community name" placeholder="Community name" required autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
-					<button type="submit">Add</button>
+					<input id="add_feed_input" type="text" aria-label="{{ crate::i18n::t("Community name") }}" placeholder="{{ crate::i18n::t("Community name") }}" required autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+					<button type="submit">{{ crate::i18n::t("Add") }}</button>
 				</form>
 			</details>
 			{% if prefs.custom_feeds_parsed().len() > 0 %}
-				<p>CUSTOM FEEDS</p>
+				<p>{{ crate::i18n::t("CUSTOM FEEDS") }}</p>
 				{% for f in prefs.custom_feeds_parsed() %}
 					<a href="{{ f.link }}" {% if current == f.subreddits %}class="selected"{% endif %}>{{ f.name }}</a>
 				{% endfor %}
 			{% endif %}
-			<p>LAYOUT</p>
+			<p>{{ crate::i18n::t("LAYOUT") }}</p>
 			<div id="layout_switcher">
-				<button class="layout_btn" data-layout="card" title="Card layout">Card</button>
-				<button class="layout_btn" data-layout="clean" title="Clean layout">Clean</button>
-				<button class="layout_btn" data-layout="compact" title="Compact layout">Compact</button>
+				<button class="layout_btn" data-layout="card" title="{{ crate::i18n::t("Card layout") }}">{{ crate::i18n::t("Card") }}</button>
+				<button class="layout_btn" data-layout="clean" title="{{ crate::i18n::t("Clean layout") }}">{{ crate::i18n::t("Clean") }}</button>
+				<button class="layout_btn" data-layout="compact" title="{{ crate::i18n::t("Compact layout") }}">{{ crate::i18n::t("Compact") }}</button>
 			</div>
-			<p>FILTER</p>
+			<p>{{ crate::i18n::t("FILTER") }}</p>
 			<div id="feed_filter">
-				<button class="filter_btn active" data-filter="all" title="Show all posts">All</button>
-				<button class="filter_btn" data-filter="new" title="Show only new posts">New</button>
-				<button class="filter_btn" data-filter="unseen" title="Show new and seen posts">Unseen</button>
+				<button class="filter_btn active" data-filter="all" title="{{ crate::i18n::t("Show all posts") }}">{{ crate::i18n::t("All") }}</button>
+				<button class="filter_btn" data-filter="new" title="{{ crate::i18n::t("Show only new posts") }}">{{ crate::i18n::t("New") }}</button>
+				<button class="filter_btn" data-filter="unseen" title="{{ crate::i18n::t("Show new and seen posts") }}">{{ crate::i18n::t("Unseen") }}</button>
 			</div>
-			<p>QUICK</p>
-			<a href="/feeds">Manage feeds</a>
-			<a href="/reader/my-subs">Reader</a>
+			<p>{{ crate::i18n::t("QUICK") }}</p>
+			<a href="/feeds">{{ crate::i18n::t("Manage feeds") }}</a>
+			<a href="/reader/my-subs">{{ crate::i18n::t("Reader") }}</a>
 			{% if crate::smart_feed::has_storage() %}
-			<a href="/channels">Custom channels</a>
-			<a href="/mutes">Muted topics</a>
+			<a href="/channels">{{ crate::i18n::t("Custom channels") }}</a>
+			<a href="/mutes">{{ crate::i18n::t("Muted topics") }}</a>
 			{% endif %}
-			<a href="/settings">Settings</a>
+			<a href="/settings">{{ crate::i18n::t("Settings") }}</a>
 		</div>
 	</details>
 {%- endmacro %}
 
 {% macro render_hls_notification(redirect_url) -%}
 {% if post.post_type == "video" && !post.media.alt_url.is_empty() && prefs.hide_hls_notification != "on" %}
-<div class="post_notification hls_hint"><p>This Reddit video may play without audio in MP4 mode. <a href="/settings/update/?use_hls=on&redirect={{ redirect_url }}">Enable HLS for audio/adaptive playback</a>, or <a href="/settings/update/?hide_hls_notification=on&redirect={{ redirect_url }}">hide this hint</a>.</p></div>
+<div class="post_notification hls_hint"><p>{{ crate::i18n::link2("This Reddit video may play without audio in MP4 mode. <a0>Enable HLS for audio/adaptive playback</a0>, or <a1>hide this hint</a1>.", ["/settings/update/?use_hls=on&redirect=", redirect_url.as_ref()].concat().as_str(), ["/settings/update/?hide_hls_notification=on&redirect=", redirect_url.as_ref()].concat().as_str())|safe }}</p></div>
 {% endif %}
 {%- endmacro %}
 
 {% macro discussion_tools(prefix, id, author, permalink, suffix) -%}
 <details class="discussion_tools">
-	<summary>Share &amp; more</summary>
+	<summary>{{ crate::i18n::t("Share & more") }}</summary>
 	<div class="discussion_choices">
-		<button type="button" class="share-discussion" data-path="{{ permalink }}{{ suffix }}" hidden>Share link</button>
-		<a href="https://www.reddit.com{{ permalink }}{{ suffix }}" rel="noopener noreferrer" target="_blank">Open on Reddit ↗</a>
+		<button type="button" class="share-discussion" data-path="{{ permalink }}{{ suffix }}" hidden>{{ crate::i18n::t("Share link") }}</button>
+		<a href="https://www.reddit.com{{ permalink }}{{ suffix }}" rel="noopener noreferrer" target="_blank">{{ crate::i18n::t("Open on Reddit") }} ↗</a>
 		{% if author != "[deleted]" && author != prefs.username && !author.is_empty() %}
 		<form method="post" action="/r/u_{{ author }}/filter">
 			<input type="hidden" name="return_to" value="{{ permalink }}{{ suffix }}">
-			<button>Mute u/{{ author }} in this browser</button>
+			<button>{{ crate::i18n::t1("Mute u/{0} in this browser", author) }}</button>
 		</form>
 		{% if prefs.safety_controls %}
-		<form method="post" action="/block" data-confirm="Block u/{{ author }} on your Reddit account?">
+		<form method="post" action="/block" data-confirm="{{ crate::i18n::t1("Block u/{0} on your Reddit account?", author) }}">
 			<input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">
 			<input type="hidden" name="name" value="{{ author }}">
 			<input type="hidden" name="return_to" value="{{ permalink }}{{ suffix }}">
-			<button>Block u/{{ author }} on Reddit</button>
+			<button>{{ crate::i18n::t1("Block u/{0} on Reddit", author) }}</button>
 		</form>
-		<details><summary>Report to Reddit</summary>
-			<form method="post" action="/report" data-confirm="Send this report to Reddit?">
+		<details><summary>{{ crate::i18n::t("Report to Reddit") }}</summary>
+			<form method="post" action="/report" data-confirm="{{ crate::i18n::t("Send this report to Reddit?") }}">
 				<input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">
 				<input type="hidden" name="thing_id" value="{{ prefix }}{{ id }}">
 				<input type="hidden" name="return_to" value="{{ permalink }}{{ suffix }}">
-				<label>Reason <input name="reason" maxlength="100" required></label>
-				<button>Send report</button>
+				<label>{{ crate::i18n::t("Reason") }} <input name="reason" maxlength="100" required></label>
+				<button>{{ crate::i18n::t("Send report") }}</button>
 			</form>
 		</details>
 		{% else %}
-		<a href="https://www.reddit.com/report" target="_blank" rel="noopener noreferrer">Report on Reddit ↗</a>
-		{% if crate::auth::oauth_available() %}<a href="/login">Connect Reddit for reports and blocking</a>{% endif %}
+		<a href="https://www.reddit.com/report" target="_blank" rel="noopener noreferrer">{{ crate::i18n::t("Report on Reddit") }} ↗</a>
+		{% if crate::auth::oauth_available() %}<a href="/login">{{ crate::i18n::t("Connect Reddit for reports and blocking") }}</a>{% endif %}
 		{% endif %}
 		{% endif %}
 	</div>
@@ -155,14 +155,14 @@
 		<input type="hidden" name="thing_id" value="{{ prefix }}{{ id }}">
 		<input type="hidden" name="return_to" value="{{ permalink }}">
 		<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-		<button type="submit" name="dir" value="{% if user_vote == 1 %}0{% else %}1{% endif %}" aria-pressed="{{ user_vote == 1 }}" aria-label="Upvote" class="upvote">▲</button>
-		<button type="submit" name="dir" value="{% if user_vote == -1 %}0{% else %}-1{% endif %}" aria-pressed="{{ user_vote == -1 }}" aria-label="Downvote" class="downvote">▼</button>
+		<button type="submit" name="dir" value="{% if user_vote == 1 %}0{% else %}1{% endif %}" aria-pressed="{{ user_vote == 1 }}" aria-label="{{ crate::i18n::t("Upvote") }}" class="upvote">▲</button>
+		<button type="submit" name="dir" value="{% if user_vote == -1 %}0{% else %}-1{% endif %}" aria-pressed="{{ user_vote == -1 }}" aria-label="{{ crate::i18n::t("Downvote") }}" class="downvote">▼</button>
 	</form>
 	<form method="POST" action="/save">
 		<input type="hidden" name="thing_id" value="{{ prefix }}{{ id }}">
 		<input type="hidden" name="return_to" value="{{ permalink }}">
 		<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-		<button type="submit" name="action" value="{% if saved %}unsave{% else %}save{% endif %}" aria-pressed="{{ saved }}">{% if saved %}Saved on Reddit{% else %}Save on Reddit{% endif %}</button>
+		<button type="submit" name="action" value="{% if saved %}unsave{% else %}save{% endif %}" aria-pressed="{{ saved }}">{% if saved %}{{ crate::i18n::t("Saved on Reddit") }}{% else %}{{ crate::i18n::t("Save on Reddit") }}{% endif %}</button>
 	</form>
 </div>
 {% endif %}
@@ -201,7 +201,7 @@
 		{% endif %}
 		{{ post.title }}
 		{% if post.flags.nsfw %} <small class="nsfw">NSFW</small>{% endif %}
-		{% if post.flags.spoiler %} <small class="spoiler">Spoiler</small>{% endif %}
+		{% if post.flags.spoiler %} <small class="spoiler">{{ crate::i18n::t("Spoiler") }}</small>{% endif %}
 	</h1>
 
 	<!-- POST MEDIA -->
@@ -211,7 +211,7 @@
 		<a href="{{ post.media.url }}" class="post_media_image" >
 			{% if post.media.height == 0 || post.media.width == 0 %}
 			<!-- i.redd.it images special case -->
-			<img width="100%" height="100%" loading="lazy" alt="Post image" src="{{ post.media.url }}"/>
+			<img width="100%" height="100%" loading="lazy" alt="{{ crate::i18n::t("Post image") }}" src="{{ post.media.url }}"/>
 			{% else %}
 			<svg
 				width="{{ post.media.width }}px"
@@ -237,24 +237,24 @@
 	<script src="/playHLSVideo.js"></script>
 	{% else %}
 	<div class="post_media_content">
-		<video class="post_media_video" src="{{ post.media.url }}" controls playsinline webkit-playsinline {% if prefs.autoplay_videos == "on" %}autoplay{% endif %} loop><a href={{ post.media.url }}>Video</a></video>
+		<video class="post_media_video" src="{{ post.media.url }}" controls playsinline webkit-playsinline {% if prefs.autoplay_videos == "on" %}autoplay{% endif %} loop><a href={{ post.media.url }}>{{ crate::i18n::t("Video") }}</a></video>
 	</div>
 	{% call render_hls_notification(post.permalink[1..]) %}
 	{% endif %}
 	{% else if post.post_type == "gallery" %}
 	<div class="gallery" data-gallery-count="{{ post.gallery.len() }}">
-		<p class="gallery_counter">Gallery — {{ post.gallery.len() }} image{% if post.gallery.len() != 1 %}s{% endif %}</p>
+		<p class="gallery_counter">{% if post.gallery.len() == 1 %}{{ crate::i18n::t("Gallery — 1 image") }}{% else %}{{ crate::i18n::t1("Gallery — {0} images", post.gallery.len()) }}{% endif %}</p>
 	{% for image in post.gallery -%}
 		<figure>
 			<a href="{{ image.url }}">
 			{% if prefs.low_data == "on" %}
 			{% if image.preview_url != "" %}
-			<img loading="lazy" alt="Gallery image" src="{{ image.preview_url }}"/>
+			<img loading="lazy" alt="{{ crate::i18n::t("Gallery image") }}" src="{{ image.preview_url }}"/>
 			{% else %}
-			<img loading="lazy" alt="Gallery image" src="{{ image.url }}"/>
+			<img loading="lazy" alt="{{ crate::i18n::t("Gallery image") }}" src="{{ image.url }}"/>
 			{% endif %}
 			{% else %}
-			<img loading="lazy" alt="Gallery image" src="{{ image.url }}"/>
+			<img loading="lazy" alt="{{ crate::i18n::t("Gallery image") }}" src="{{ image.url }}"/>
 			{% endif %}
 			</a>
 			<figcaption>
@@ -281,32 +281,32 @@
     {% else %}
     &#x2022;
     {% endif %}
-    <span class="label"> Upvotes</span></div>
+    <span class="label"> {{ crate::i18n::t("Upvotes") }}</span></div>
 	<div class="post_footer">
 		<ul id="post_links">
 			<li>
 				<a href="{{ post.permalink }}">
-					<span class="desktop_item">perma</span>link
+					{{ crate::i18n::t("permalink") }}
 				</a>
 			</li>
 			{% if post.num_duplicates > 0 %}
 			<li>
 				<a href="/r/{{ post.community }}/duplicates/{{ post.id }}">
-					dup<span class="desktop_item">licat</span>es
+					{{ crate::i18n::t("duplicates") }}
 				</a>
 			</li>
 			{% endif %}
 			{% if post.post_type == "link" %}
 			<li class="desktop_item"><a target="_blank" href="https://archive.is/latest/{{ post.media.url }}">archive.is</a></li>
-			<li class="mobile_item"><a target="_blank" href="https://archive.is/latest/{{ post.media.url }}">archive</a></li>
+			<li class="mobile_item"><a target="_blank" href="https://archive.is/latest/{{ post.media.url }}">{{ crate::i18n::t("archive") }}</a></li>
 			{% endif %}
 			{% call external_reddit_link(post.permalink) %}
 
 			{% if post.media.download_name != "" %}
 			<li>
 				<a href="{{ post.media.url }}" download="{{ post.media.download_name }}">
-					<span class="mobile_item">dl</span>
-					<span class="desktop_item">download</span>
+					<span class="mobile_item">{{ crate::i18n::t("download") }}</span>
+					<span class="desktop_item">{{ crate::i18n::t("download") }}</span>
 				</a>
 			</li>
 			{% endif %}
@@ -317,20 +317,20 @@
 					<input type="hidden" name="action" value="delete">
 					<input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">
 					<input type="hidden" name="return_to" value="{{ post.permalink }}">
-					<button type="submit" class="delete_btn" title="Delete post">delete</button>
+					<button type="submit" class="delete_btn" title="{{ crate::i18n::t("Delete post") }}">{{ crate::i18n::t("delete") }}</button>
 				</form>
 			</li>
 			{% if post.post_type == "self" %}
 			<li>
 				<details class="edit_details">
-					<summary>edit</summary>
+					<summary>{{ crate::i18n::t("edit") }}</summary>
 					<form method="POST" action="/edit" class="edit_form">
 						<input type="hidden" name="thing_id" value="t3_{{ post.id }}">
 						<input type="hidden" name="action" value="edit">
 						<input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">
 						<input type="hidden" name="return_to" value="{{ post.permalink }}">
 						<textarea name="text" rows="8" required>{{ post.markdown }}</textarea>
-						<button type="submit" class="submit">Save</button>
+						<button type="submit" class="submit">{{ crate::i18n::t("Save") }}</button>
 					</form>
 				</details>
 			</li>
@@ -338,12 +338,12 @@
 			{% endif %}
 		</ul>
 		{% call vote_buttons("t3_", post.id, post.user_vote, post.saved, post.permalink, prefs.csrf_token) %}
-		<div class="post_local_tools" aria-label="Local tools">
-			<button type="button" class="local_readlater_btn">Save</button>
-			<button type="button" class="local_tag_btn">Tag</button>
+		<div class="post_local_tools" aria-label="{{ crate::i18n::t("Local tools") }}">
+			<button type="button" class="local_readlater_btn">{{ crate::i18n::t("Save") }}</button>
+			<button type="button" class="local_tag_btn">{{ crate::i18n::t("Tag") }}</button>
 		</div>
 		{% call discussion_tools("t3_", post.id, post.author.name, post.permalink, "") %}
-		<p>{{ post.upvote_ratio }}%<span id="upvoted"> Upvoted</span></p>
+		<p>{{ post.upvote_ratio }}%<span id="upvoted"> {{ crate::i18n::t("Upvoted") }}</span></p>
 	</div>
 </div>
 {%- endmacro %}
@@ -357,7 +357,7 @@
 		href="https://reddit.com{{ permalink }}"
 		rel="nofollow"
 		{% endif %}
-	>reddit</a>
+	>{{ crate::i18n::t("reddit") }}</a>
 
 	{% if prefs.disable_visit_reddit_confirmation != "on" %}
 		{% call visit_reddit_confirmation(permalink) %}
@@ -385,7 +385,7 @@
 		<span class="post_domain">{{ post.domain }}</span>
 		{% endif %}
 		{% if post.post_type != "self" %}
-		<span class="post_type_tag post_type_{{ post.post_type }}">{% if post.post_type == "image" %}img{% else if post.post_type == "video" || post.post_type == "gif" %}vid{% else if post.post_type == "gallery" %}album{% else if post.post_type == "link" %}link{% endif %}</span>
+		<span class="post_type_tag post_type_{{ post.post_type }}">{% if post.post_type == "image" %}{{ crate::i18n::t("img") }}{% else if post.post_type == "video" || post.post_type == "gif" %}{{ crate::i18n::t("vid") }}{% else if post.post_type == "gallery" %}{{ crate::i18n::t("album") }}{% else if post.post_type == "link" %}{{ crate::i18n::t("link") }}{% endif %}</span>
 		{% endif %}
 		{% if !post.awards.is_empty() && prefs.hide_awards != "on" %}
 			{% for award in post.awards.clone() %}
@@ -402,7 +402,7 @@
 				style="color:{{ post.flair.foreground_color }}; background:{{ post.flair.background_color }};"
 				dir="ltr">{% call render_flair(post.flair.flair_parts) %}</a>
 		{% endif %}
-		<a href="{{ post.permalink }}">{{ post.title }}</a>{% if post.flags.nsfw %} <small class="nsfw">NSFW</small>{% endif %}{% if post.flags.spoiler %} <small class="spoiler">Spoiler</small>{% endif %}
+		<a href="{{ post.permalink }}">{{ post.title }}</a>{% if post.flags.nsfw %} <small class="nsfw">NSFW</small>{% endif %}{% if post.flags.spoiler %} <small class="spoiler">{{ crate::i18n::t("Spoiler") }}</small>{% endif %}
 	</h2>
 	<!-- POST MEDIA/THUMBNAIL -->
 	{% if (prefs.layout.is_empty() || prefs.layout == "card") && post.post_type == "image" %}
@@ -410,7 +410,7 @@
 		<a href="{{ post.media.url }}" class="post_media_image {% if post.media.height < post.media.width*2 %}short{% endif %}" >
 			{% if post.media.height == 0 || post.media.width == 0 %}
 			<!-- i.redd.it images speical case -->
-			<img width="100%" height="100%" loading="lazy" alt="Post image" src="{{ post.media.url }}"/>
+			<img width="100%" height="100%" loading="lazy" alt="{{ crate::i18n::t("Post image") }}" src="{{ post.media.url }}"/>
 			{% else %}
 			<svg
 				width="{{ post.media.width }}px"
@@ -434,14 +434,14 @@
 	</div>
 	{% else %}
 	<div class="post_media_content">
-		<video class="post_media_video short" src="{{ post.media.url }}" {% if post.media.width > 0 && post.media.height > 0 %}width="{{ post.media.width }}" height="{{ post.media.height }}"{% endif %} poster="{{ post.media.poster }}" preload="none" controls playsinline webkit-playsinline {% if prefs.autoplay_videos == "on" %}autoplay{% endif %}><a href={{ post.media.url }}>Video</a></video>
+		<video class="post_media_video short" src="{{ post.media.url }}" {% if post.media.width > 0 && post.media.height > 0 %}width="{{ post.media.width }}" height="{{ post.media.height }}"{% endif %} poster="{{ post.media.poster }}" preload="none" controls playsinline webkit-playsinline {% if prefs.autoplay_videos == "on" %}autoplay{% endif %}><a href={{ post.media.url }}>{{ crate::i18n::t("Video") }}</a></video>
 	</div>
 	{% endif %}
 	{% else if post.post_type != "self" %}
 	<a class="post_thumbnail{% if post.thumbnail.url.is_empty() %} no_thumbnail{% endif %}" href="{% if post.post_type == "link" %}{{ post.media.url }}{% else %}{{ post.permalink }}{% endif %}" rel="nofollow">
 		{% if post.thumbnail.url.is_empty() %}
 		<svg viewBox="0 0 100 106" width="140" height="53" xmlns="http://www.w3.org/2000/svg">
-			<title>Thumbnail</title>
+			<title>{{ crate::i18n::t("Thumbnail") }}</title>
 			<path d="M35,15h-15a10,10 0,0,0 0,20h25a10,10 0,0,0 10,-10m-12.5,0a10, 10 0,0,1 10, -10h25a10,10 0,0,1 0,20h-15" fill="none" stroke-width="5" stroke-linecap="round"/>
 		</svg>
 		{% else %}
@@ -449,7 +449,7 @@
 			<svg width="{{ post.thumbnail.width }}px" height="{{ post.thumbnail.height }}px" xmlns="http://www.w3.org/2000/svg">
 				<image width="100%" height="100%" href="{{ post.thumbnail.url }}"/>
 				<desc>
-					<img loading="lazy" alt="Thumbnail" src="{{ post.thumbnail.url }}"/>
+					<img loading="lazy" alt="{{ crate::i18n::t("Thumbnail") }}" src="{{ post.thumbnail.url }}"/>
 				</desc>
 			</svg>
 		</div>
@@ -463,7 +463,7 @@
     {% else %}
     &#x2022;
     {% endif %}
-    <span class="label"> Upvotes</span></div>
+    <span class="label"> {{ crate::i18n::t("Upvotes") }}</span></div>
 	<div class="post_body post_preview">
 		{{ post.body|safe }}
 	</div>
@@ -471,12 +471,12 @@
 	{% call poll(post) %}
 
 	<div class="post_footer">
-		<a href="{{ post.permalink }}" class="post_comments" title="{{ post.comments.1 }} {% if post.comments.1 == "1" %}comment{% else %}comments{% endif %}">{{ post.comments.0 }} {% if post.comments.1 == "1" %}comment{% else %}comments{% endif %}</a>
+		<a href="{{ post.permalink }}" class="post_comments" title="{% if post.comments.1 == "1" %}{{ crate::i18n::t("1 comment") }}{% else %}{{ crate::i18n::t1("{0} comments", post.comments.1) }}{% endif %}">{% if post.comments.1 == "1" %}{{ crate::i18n::t("1 comment") }}{% else %}{{ crate::i18n::t1("{0} comments", post.comments.0) }}{% endif %}</a>
 		{% call vote_buttons("t3_", post.id, post.user_vote, post.saved, post.permalink, prefs.csrf_token) %}
-		<div class="post_local_tools" aria-label="Local tools">
-			<button type="button" class="local_readlater_btn">Save</button>
-			<button type="button" class="local_tag_btn">Tag</button>
-			<button type="button" class="share-discussion" data-path="{{ post.permalink }}" hidden>Share</button>
+		<div class="post_local_tools" aria-label="{{ crate::i18n::t("Local tools") }}">
+			<button type="button" class="local_readlater_btn">{{ crate::i18n::t("Save") }}</button>
+			<button type="button" class="local_tag_btn">{{ crate::i18n::t("Tag") }}</button>
+			<button type="button" class="share-discussion" data-path="{{ post.permalink }}" hidden>{{ crate::i18n::t("Share") }}</button>
 		</div>
 	</div>
 </div>
@@ -485,8 +485,8 @@
 {% macro visit_reddit_confirmation(url) -%}
 <div class="popup" id="popup">
 	<div class="popup-inner">
-		<h1>You are about to leave Redlibe</h1>
-		<p>Do you want to continue?</p>
+		<h1>{{ crate::i18n::t("You are about to leave Redlibe") }}</h1>
+		<p>{{ crate::i18n::t("Do you want to continue?") }}</p>
 		<p id="reddit_url">https://www.reddit.com{{ url }}</p>
 		<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 639.24 563">
 			<defs>
@@ -498,8 +498,8 @@
 			<path class="cls-1" d="M356.1,201.67c-4.36,49.69-9.31,100.91-13.76,150.91-1.07,12.45-11.84,22.56-24.96,21.58-12.79-.95-22.14-9.63-23.31-22.76-3.43-51.52-11.9-103-12.63-154.49,6.33-47.53,74.51-42.03,74.66,4.76Z"/>
 			<path class="cls-1" d="M319.54,473.08c-46.34,2.64-53.75-72.47-.31-75.47,49.56,.78,49.1,76.24,.31,75.47Z"/>
 		</svg>
-		<a id="goback" href="#">No, go back!</a>
-		<a id="toreddit" href="https://www.reddit.com{{ url }}" rel="nofollow">Yes, take me to Reddit</a>
+		<a id="goback" href="#">{{ crate::i18n::t("No, go back!") }}</a>
+		<a id="toreddit" href="https://www.reddit.com{{ url }}" rel="nofollow">{{ crate::i18n::t("Yes, take me to Reddit") }}</a>
 	</div>
 </div>
 {%- endmacro %}
@@ -509,7 +509,7 @@
 		{% when Some with (poll) %}
 			{% let widest = poll.most_votes() %}
 			<div class="post_poll">
-				<span>{{ poll.total_vote_count }} votes,</span>
+				<span>{{ crate::i18n::t1("{0} votes,", poll.total_vote_count) }}</span>
 				<span title="{{ poll.voting_end_timestamp.1 }}">{{ poll.voting_end_timestamp.0 }}</span>
 				{% for option in poll.poll_options %}
 				<div class="poll_option">

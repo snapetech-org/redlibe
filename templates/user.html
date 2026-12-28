@@ -42,13 +42,12 @@ body %}
 
         {% if all_posts_hidden_nsfw %}
         <center>
-            All posts are hidden because they are NSFW. Enable "Show NSFW posts"
-            in settings to view.
+            {{ crate::i18n::t("All posts are hidden because they are NSFW. Enable \"Show NSFW posts\" in settings to view.") }}
         </center>
         {% endif %} {% if no_posts %}
-        <center>No posts were found.</center>
+        <center>{{ crate::i18n::t("No posts were found.") }}</center>
         {% endif %} {% if all_posts_filtered %}
-        <center>(All content on this page has been filtered)</center>
+        <center>({{ crate::i18n::t("All content on this page has been filtered") }})</center>
         {% else %}
         <div id="posts">
             {% for post in posts %} {% if post.flags.nsfw && prefs.show_nsfw !=
@@ -71,7 +70,7 @@ body %}
                             >{{ post.link_title }}</a
                         >
                         <div class="user_comment_data_divider">
-                            <span class="created-in">&nbsp;in&nbsp;</span>
+                            <span class="created-in">&nbsp;{{ crate::i18n::t("in") }}&nbsp;</span>
                             <a
                                 class="comment_subreddit"
                                 href="/r/{{ post.community }}"
@@ -98,13 +97,13 @@ body %}
             <a
                 href="?sort={{ sort.0 }}&t={{ sort.1 }}&before={{ ends.0 }}"
                 accesskey="P"
-                >PREV</a
+                >{{ crate::i18n::t("PREV") }}</a
             >
             {% endif %} {% if ends.1 != "" %}
             <a
                 href="?sort={{ sort.0 }}&t={{ sort.1 }}&after={{ ends.1 }}"
                 accesskey="N"
-                >NEXT</a
+                >{{ crate::i18n::t("NEXT") }}</a
             >
             {% endif %}
         </footer>
@@ -112,21 +111,21 @@ body %}
     {% endif %}
     <aside>
         {% if is_filtered %}
-        <center>(Content from u/{{ user.name }} has been filtered)</center>
+        <center>{{ crate::i18n::t1("(Content from u/{0} has been filtered)", user.name) }}</center>
         {% endif %}
         <div class="panel" id="user">
             <img
                 loading="lazy"
                 id="user_icon"
                 src="{{ user.icon }}"
-                alt="User icon"
+                alt="{{ crate::i18n::t("User icon") }}"
             />
             <h1 id="user_title">{{ user.title }}</h1>
             <p id="user_name">u/{{ user.name }}</p>
             <div id="user_description">{{ user.description }}</div>
             <div id="user_details">
-                <label>Karma</label>
-                <label>Created</label>
+                <label>{{ crate::i18n::t("Karma") }}</label>
+                <label>{{ crate::i18n::t("Created") }}</label>
                 <div>{{ user.karma }}</div>
                 <div>{{ user.created }}</div>
             </div>
@@ -139,7 +138,7 @@ body %}
                         method="POST"
                     >
                         <input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">
-                        <button class="unsubscribe">Unfollow</button>
+                        <button class="unsubscribe">{{ crate::i18n::t("Unfollow") }}</button>
                     </form>
                     {% else %}
                     <form
@@ -147,7 +146,7 @@ body %}
                         method="POST"
                     >
                         <input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">
-                        <button class="subscribe">Follow</button>
+                        <button class="subscribe">{{ crate::i18n::t("Follow") }}</button>
                     </form>
                     {% endif %}
                 </div>
@@ -157,14 +156,14 @@ body %}
                         action="/r/{{ name }}/unfilter?redirect={{ redirect_url }}"
                         method="POST"
                     >
-                        <button class="unfilter">Unfilter</button>
+                        <button class="unfilter">{{ crate::i18n::t("Unfilter") }}</button>
                     </form>
                     {% else %}
                     <form
                         action="/r/{{ name }}/filter?redirect={{ redirect_url }}"
                         method="POST"
                     >
-                        <button class="filter">Filter</button>
+                        <button class="filter">{{ crate::i18n::t("Filter") }}</button>
                     </form>
                     {% endif %}
                 </div>
@@ -172,9 +171,9 @@ body %}
                 <div id="user_rss">
                     <a
                         href="/u/{{ user.name }}.rss"
-                        title="RSS feed for u/{{ user.name }}"
+                        title="{{ crate::i18n::t1("RSS feed for {0}", ["u/", user.name.as_str()].concat()) }}"
                     >
-                        <button class="subscribe">RSS feed</button>
+                        <button class="subscribe">{{ crate::i18n::t("RSS feed") }}</button>
                     </a>
                 </div>
                 {% endif %}

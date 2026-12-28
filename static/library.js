@@ -11,7 +11,7 @@
 		if (!el) return;
 		el.hidden = false;
 		el.textContent = text + " ";
-		if (undo) el.append(button("Undo", () => { el.hidden = true; undo(); }));
+		if (undo) el.append(button(T("Undo"), () => { el.hidden = true; undo(); }));
 		clearTimeout(timer);
 		timer = setTimeout(() => el.hidden = true, undo ? 10000 : 5500);
 	}
@@ -61,7 +61,7 @@
 			return items;
 		} catch (_) {
 			blocked = true;
-			notice("Couldn’t load your device bookmarks. Existing data has been left untouched.");
+			notice(T("Couldn’t load your device bookmarks. Existing data has been left untouched."));
 			return [];
 		}
 	}
@@ -73,7 +73,7 @@
 			if (localStorage.getItem(key) !== data) throw new Error();
 			return true;
 		} catch (_) {
-			notice("Bookmarks couldn’t be stored. Check available space and browser storage permissions.");
+			notice(T("Bookmarks couldn’t be stored. Check available space and browser storage permissions."));
 			return false;
 		}
 	}
@@ -90,17 +90,17 @@
 		const items = load();
 		const old = items.find(i=>i.id===item.id);
 		if (old) {
-			if (update(items.filter(i=>i.id!==item.id))) notice("Removed from this device.", () => update(normalize([old, ...load()])));
+			if (update(items.filter(i=>i.id!==item.id))) notice(T("Removed from this device."), () => update(normalize([old, ...load()])));
 		} else if (update(normalize([item, ...items]))) {
-			notice("Saved on this device.", () => update(load().filter(i=>i.id!==item.id)));
+			notice(T("Saved on this device."), () => update(load().filter(i=>i.id!==item.id)));
 		}
 	}
 	function tag(item) {
 		const items = load(), target = items.find(i=>i.id===item.id) || item;
-		const text = prompt("Tags, separated by commas", target.tags.join(", "));
+		const text = prompt(T("Tags, separated by commas"), target.tags.join(", "));
 		if (text === null) return;
 		target.tags = Array.from(new Set(text.split(",").map(t=>t.trim()).filter(Boolean)));
-		if (update([target, ...items.filter(i=>i.id!==item.id)])) notice("Tags saved on this device.");
+		if (update([target, ...items.filter(i=>i.id!==item.id)])) notice(T("Tags saved on this device."));
 	}
 	const list = byId("saved-list");
 	let source = "device", remote = [], sequence = 0, activeSource, nextLink, loading;
@@ -109,8 +109,8 @@
 		const q = byId("saved-query").value.trim().toLowerCase();
 		const matches = items.filter(item => [item.title,item.community,...item.tags].join(" ").toLowerCase().includes(q));
 		list.replaceChildren();
-		byId("saved-count").textContent = matches.length ? matches.length + (matches.length === 1 ? " bookmark" : " bookmarks") :
-			(q ? "No matching bookmarks." : "No bookmarks here yet. Select Save on a post to find it here.");
+		byId("saved-count").textContent = matches.length ? (matches.length === 1 ? T("1 bookmark") : T("{0} bookmarks", matches.length)) :
+			(q ? T("No matching bookmarks.") : T("No bookmarks here yet. Select Save on a post to find it here."));
 		for (const item of matches) {
 			const box = node("article");
 			const href = internal(item.permalink);
@@ -119,20 +119,20 @@
 			const meta = node("p", [item.community ? "r/" + item.community : "", ...item.tags, item.savedAt ? new Date(item.savedAt).toLocaleDateString() : ""].filter(Boolean).join(" · "));
 			box.append(title, meta);
 			if (source === "device") {
-				box.append(button("Tags", () => tag(item)),button("Remove", () => toggle(item)));
+				box.append(button(T("Tags"), () => tag(item)),button(T("Remove"), () => toggle(item)));
 			} else {
-				box.append(button("Copy to device", () => {
-					if (update(normalize([...load(), item]))) notice("Copied to this device.");
+				box.append(button(T("Copy to device"), () => {
+					if (update(normalize([...load(), item]))) notice(T("Copied to this device."));
 				}));
 			}
-			if (!href) box.append(node("p","This link needs review. Export bookmarks to recover the original address."));
+			if (!href) box.append(node("p",T("This link needs review. Export bookmarks to recover the original address.")));
 			list.append(box);
 		}
 		if (source !== "device" && activeSource) {
-			if (nextLink) list.append(button(loading ? "Loading…" : "Load more to search older saves", () => {
+			if (nextLink) list.append(button(loading ? T("Loading…") : T("Load more to search older saves"), () => {
 				if (!loading) openSource(activeSource, nextLink);
 			}));
-			const more = node("a","Manage all " + (source === "reddit" ? "Reddit" : "server") + " saves");
+			const more = node("a",source === "reddit" ? T("Manage all Reddit saves") : T("Manage all server saves"));
 			more.href = activeSource.dataset.url;
 			list.append(more);
 		}
@@ -144,13 +144,12 @@
 			const item = index.get(el.dataset.postId);
 			const btn = el.querySelector(".local_readlater_btn");
 			if (!btn) continue;
-			btn.textContent = item ? "Saved" : "Save";
-			window.redlibeLabel?.(btn,btn.textContent);
+			btn.textContent = item ? T("Saved") : T("Save");
 			btn.setAttribute("aria-pressed", String(!!item));
 			btn.classList.toggle("active", !!item);
-			btn.title = item ? "Remove from this device" : "Save on this device";
+			btn.title = item ? T("Remove from this device") : T("Save on this device");
 			const tag = el.querySelector(".local_tag_btn");
-			if (tag) { tag.textContent = item?.tags.length ? "Tags (" + item.tags.join(", ") + ")" : "Tag"; window.redlibeLabel?.(tag,tag.textContent); }
+			if (tag) { tag.textContent = item?.tags.length ? T("Tags ({0})", item.tags.join(", ")) : T("Tag"); }
 		}
 		if (!blocked) render(source === "device" ? items : remote);
 	}
@@ -174,7 +173,7 @@
 			list.replaceChildren();
 		}
 		loading = true;
-		byId("saved-count").textContent = "Loading bookmarks…";
+		byId("saved-count").textContent = T("Loading bookmarks…");
 		try {
 			const res = await fetch(page || btn.dataset.url, {redirect:"error", cache:"no-store"});
 			if (!res.ok) throw new Error();
@@ -193,7 +192,7 @@
 			if (current !== sequence) return;
 			loading = false;
 			render(remote);
-			byId("saved-count").textContent = "Couldn’t load these bookmarks. Check your connection and try again.";
+			byId("saved-count").textContent = T("Couldn’t load these bookmarks. Check your connection and try again.");
 		}
 	}
 	if (list) {
@@ -213,12 +212,12 @@
 				if (file.size > 5000000) throw new Error();
 				const rows = normalize(JSON.parse(await file.text()));
 				if (rows.some(r=>!internal(r.permalink))) throw new Error();
-				if (update(normalize([...load(),...rows]))) notice("Bookmarks merged.");
-			} catch (_) { notice("Choose a Redlibe bookmarks file smaller than 5 MB."); }
+				if (update(normalize([...load(),...rows]))) notice(T("Bookmarks merged."));
+			} catch (_) { notice(T("Choose a Redlibe bookmarks file smaller than 5 MB.")); }
 			e.target.value = "";
 		};
 		byId("clear-bookmarks").onclick = () => {
-			if (!confirm("Clear bookmarks and tags for this profile on this device?")) return;
+			if (!confirm(T("Clear bookmarks and tags for this profile on this device?"))) return;
 			if (update([]) && !account) localStorage.removeItem(legacy);
 		};
 	}

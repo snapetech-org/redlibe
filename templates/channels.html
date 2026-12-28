@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "utils.html" as utils %}
 
-{% block title %}Channels{% endblock %}
+{% block title %}{{ crate::i18n::t("Channels") }}{% endblock %}
 
 {% block subscriptions %}
   {% call utils::sub_list("") %}
@@ -9,7 +9,7 @@
 
 {% block body %}
 <div id="channels_page">
-  <h2>Smart Channels</h2>
+  <h2>{{ crate::i18n::t("Smart Channels") }}</h2>
 
   {% if !channels.is_empty() %}
   <ul class="channel_list">
@@ -19,20 +19,20 @@
         <form action="/channels/{{ ch.slug }}/move" method="POST" class="channel_move_form">
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <input type="hidden" name="direction" value="up">
-          <button type="submit" class="channel_move_btn" title="Move up">▲</button>
+          <button type="submit" class="channel_move_btn" title="{{ crate::i18n::t("Move up") }}">▲</button>
         </form>
         <form action="/channels/{{ ch.slug }}/move" method="POST" class="channel_move_form">
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <input type="hidden" name="direction" value="down">
-          <button type="submit" class="channel_move_btn" title="Move down">▼</button>
+          <button type="submit" class="channel_move_btn" title="{{ crate::i18n::t("Move down") }}">▼</button>
         </form>
       </span>
       <a href="/reader/{{ ch.slug }}" class="channel_name">{{ ch.title }}</a>
       <span class="channel_actions">
-        <a href="/channels/{{ ch.slug }}" class="channel_edit_btn">Edit</a>
-        <form action="/channels/{{ ch.slug }}/delete" method="POST" class="channel_delete_form" data-confirm="Delete this channel?">
+        <a href="/channels/{{ ch.slug }}" class="channel_edit_btn">{{ crate::i18n::t("Edit") }}</a>
+        <form action="/channels/{{ ch.slug }}/delete" method="POST" class="channel_delete_form" data-confirm="{{ crate::i18n::t("Delete this channel?") }}">
           <input type="hidden" name="csrf" value="{{ csrf }}">
-          <button type="submit" class="channel_delete_btn">Delete</button>
+          <button type="submit" class="channel_delete_btn">{{ crate::i18n::t("Delete") }}</button>
         </form>
       </span>
     </li>
@@ -42,77 +42,77 @@
   {% if csrf != "" %}
   <form action="/action/mark_all_read" method="POST" style="margin-bottom: 1.5rem;">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <button type="submit" class="reader_mark_all_btn">Mark all read</button>
+    <button type="submit" class="reader_mark_all_btn">{{ crate::i18n::t("Mark all read") }}</button>
   </form>
   {% endif %}
   {% else %}
-  <p class="channels_empty">No channels yet. Create one below.</p>
+  <p class="channels_empty">{{ crate::i18n::t("No channels yet. Create one below.") }}</p>
   {% endif %}
 
   {% if error != "" %}
   <p class="form_error">{{ error }}</p>
   {% endif %}
 
-  <h3>Create Channel</h3>
+  <h3>{{ crate::i18n::t("Create Channel") }}</h3>
   <form action="/channels" method="POST" class="channel_form">
     <input type="hidden" name="csrf" value="{{ csrf }}">
 
     <div class="form_row">
-      <label class="form_label">Name
-        <input type="text" name="title" class="form_input" placeholder="My Tech Feed" maxlength="100" required>
+      <label class="form_label">{{ crate::i18n::t("Name") }}
+        <input type="text" name="title" class="form_input" placeholder="{{ crate::i18n::t("My Tech Feed") }}" maxlength="100" required>
       </label>
     </div>
 
     <div class="form_row">
-      <label class="form_label">Slug <span class="form_hint">(auto-generated if empty)</span>
-        <input type="text" name="slug" class="form_input" placeholder="my-tech-feed" maxlength="50" pattern="[a-z0-9-]+" title="Lowercase letters, numbers, hyphens only">
+      <label class="form_label">{{ crate::i18n::t("Slug") }} <span class="form_hint">({{ crate::i18n::t("auto-generated if empty") }})</span>
+        <input type="text" name="slug" class="form_input" placeholder="{{ crate::i18n::t("my-tech-feed") }}" maxlength="50" pattern="[a-z0-9-]+" title="{{ crate::i18n::t("Lowercase letters, numbers, hyphens only") }}">
       </label>
     </div>
 
     <fieldset class="form_fieldset">
-      <legend>Sources</legend>
+      <legend>{{ crate::i18n::t("Sources") }}</legend>
       <div class="form_row">
         <label class="form_check">
           <input type="checkbox" name="sources_subscriptions" value="on" checked>
-          Include my subscriptions
+          {{ crate::i18n::t("Include my subscriptions") }}
         </label>
       </div>
       <div class="form_row">
-        <label class="form_label">Extra subreddits <span class="form_hint">(one per line)</span>
-          <textarea name="sources_subreddits" class="form_textarea" rows="3" placeholder="rust&#10;programming&#10;linux"></textarea>
+        <label class="form_label">{{ crate::i18n::t("Extra subreddits") }} <span class="form_hint">({{ crate::i18n::t("one per line") }})</span>
+          <textarea name="sources_subreddits" class="form_textarea" rows="3" placeholder="{{ crate::i18n::t("rust programming linux") }}"></textarea>
         </label>
       </div>
     </fieldset>
 
     <fieldset class="form_fieldset">
-      <legend>Gates</legend>
+      <legend>{{ crate::i18n::t("Gates") }}</legend>
       <div class="form_row form_row_inline">
-        <label class="form_label">Min comments
+        <label class="form_label">{{ crate::i18n::t("Min comments") }}
           <input type="number" name="gate_min_comments" class="form_input_sm" value="0" min="0">
         </label>
-        <label class="form_label">Min score
+        <label class="form_label">{{ crate::i18n::t("Min score") }}
           <input type="number" name="gate_min_score" class="form_input_sm" value="0">
         </label>
-        <label class="form_label">Max age (hours)
+        <label class="form_label">{{ crate::i18n::t("Max age (hours)") }}
           <input type="number" name="gate_max_age_hours" class="form_input_sm" value="72" min="0">
         </label>
       </div>
     </fieldset>
 
     <fieldset class="form_fieldset">
-      <legend>Presentation</legend>
+      <legend>{{ crate::i18n::t("Presentation") }}</legend>
       <div class="form_row form_row_inline">
-        <label class="form_label">Clusters
+        <label class="form_label">{{ crate::i18n::t("Clusters") }}
           <select name="presentation_clusters" class="form_select">
-            <option value="on">On</option>
-            <option value="off">Off</option>
+            <option value="on">{{ crate::i18n::t("On") }}</option>
+            <option value="off">{{ crate::i18n::t("Off") }}</option>
           </select>
         </label>
-        <label class="form_label">Density
+        <label class="form_label">{{ crate::i18n::t("Density") }}
           <select name="presentation_density" class="form_select">
-            <option value="balanced">Balanced</option>
-            <option value="comfort">Comfortable</option>
-            <option value="dense">Dense</option>
+            <option value="balanced">{{ crate::i18n::t("Balanced") }}</option>
+            <option value="comfort">{{ crate::i18n::t("Comfortable") }}</option>
+            <option value="dense">{{ crate::i18n::t("Dense") }}</option>
           </select>
         </label>
       </div>
@@ -120,36 +120,36 @@
 
 
     <fieldset class="form_fieldset">
-      <legend>Filters</legend>
+      <legend>{{ crate::i18n::t("Filters") }}</legend>
       <div class="form_row">
-        <label class="form_label">Include keywords <span class="form_hint">(title must match at least one; one per line)</span>
-          <textarea name="filters_include_keywords" class="form_textarea" rows="2" placeholder="breaking&#10;release"></textarea>
+        <label class="form_label">{{ crate::i18n::t("Include keywords") }} <span class="form_hint">({{ crate::i18n::t("title must match at least one; one per line") }})</span>
+          <textarea name="filters_include_keywords" class="form_textarea" rows="2" placeholder="{{ crate::i18n::t("breaking release") }}"></textarea>
         </label>
       </div>
       <div class="form_row">
-        <label class="form_label">Exclude keywords <span class="form_hint">(hide posts whose title matches any)</span>
-          <textarea name="filters_exclude_keywords" class="form_textarea" rows="2" placeholder="drama&#10;rant"></textarea>
+        <label class="form_label">{{ crate::i18n::t("Exclude keywords") }} <span class="form_hint">({{ crate::i18n::t("hide posts whose title matches any") }})</span>
+          <textarea name="filters_exclude_keywords" class="form_textarea" rows="2" placeholder="{{ crate::i18n::t("drama rant") }}"></textarea>
         </label>
       </div>
       <div class="form_row">
-        <label class="form_label">Allow domains only <span class="form_hint">(comma or newline separated; blank = all)</span>
-          <textarea name="filters_domains_allow" class="form_textarea" rows="2" placeholder="github.com&#10;arxiv.org"></textarea>
+        <label class="form_label">{{ crate::i18n::t("Allow domains only") }} <span class="form_hint">({{ crate::i18n::t("comma or newline separated; blank = all") }})</span>
+          <textarea name="filters_domains_allow" class="form_textarea" rows="2" placeholder="{{ crate::i18n::t("github.com arxiv.org") }}"></textarea>
         </label>
       </div>
       <div class="form_row">
-        <label class="form_label">Block domains <span class="form_hint">(comma or newline separated)</span>
-          <textarea name="filters_domains_block" class="form_textarea" rows="2" placeholder="youtube.com"></textarea>
+        <label class="form_label">{{ crate::i18n::t("Block domains") }} <span class="form_hint">({{ crate::i18n::t("comma or newline separated") }})</span>
+          <textarea name="filters_domains_block" class="form_textarea" rows="2" placeholder="{{ crate::i18n::t("youtube.com") }}"></textarea>
         </label>
       </div>
       <div class="form_row">
-        <label class="form_label">Media types <span class="form_hint">(comma-joined, sent as hidden field; check JS in form)</span>
+        <label class="form_label">{{ crate::i18n::t("Media types") }}
           <div class="form_check_group" id="create_media_types">
-            <label class="form_check"><input type="checkbox" class="media_type_cb" value="self" checked> Text</label>
-            <label class="form_check"><input type="checkbox" class="media_type_cb" value="link" checked> Link</label>
-            <label class="form_check"><input type="checkbox" class="media_type_cb" value="image" checked> Image</label>
-            <label class="form_check"><input type="checkbox" class="media_type_cb" value="video" checked> Video</label>
-            <label class="form_check"><input type="checkbox" class="media_type_cb" value="gif" checked> GIF</label>
-            <label class="form_check"><input type="checkbox" class="media_type_cb" value="gallery" checked> Gallery</label>
+            <label class="form_check"><input type="checkbox" class="media_type_cb" value="self" checked> {{ crate::i18n::t("Text") }}</label>
+            <label class="form_check"><input type="checkbox" class="media_type_cb" value="link" checked> {{ crate::i18n::t("Link") }}</label>
+            <label class="form_check"><input type="checkbox" class="media_type_cb" value="image" checked> {{ crate::i18n::t("Image") }}</label>
+            <label class="form_check"><input type="checkbox" class="media_type_cb" value="video" checked> {{ crate::i18n::t("Video") }}</label>
+            <label class="form_check"><input type="checkbox" class="media_type_cb" value="gif" checked> {{ crate::i18n::t("GIF") }}</label>
+            <label class="form_check"><input type="checkbox" class="media_type_cb" value="gallery" checked> {{ crate::i18n::t("Gallery") }}</label>
           </div>
           <input type="hidden" name="filters_media_types" id="create_media_types_val" value="self,link,image,video,gif,gallery">
         </label>
@@ -157,15 +157,15 @@
       <div class="form_row">
         <label class="form_label">NSFW
           <select name="filters_nsfw" class="form_select">
-            <option value="hide" selected>Hide</option>
-            <option value="blur">Blur</option>
-            <option value="show">Show</option>
+            <option value="hide" selected>{{ crate::i18n::t("Hide") }}</option>
+            <option value="blur">{{ crate::i18n::t("Blur") }}</option>
+            <option value="show">{{ crate::i18n::t("Show") }}</option>
           </select>
         </label>
       </div>
     </fieldset>
 
-    <button type="submit" class="form_submit">Create Channel</button>
+    <button type="submit" class="form_submit">{{ crate::i18n::t("Create Channel") }}</button>
   </form>
 </div>
 {% endblock %}

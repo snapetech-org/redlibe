@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "utils.html" as utils %}
 
-{% block title %}Info: {{ msg }}{% endblock %}
+{% block title %}{{ crate::i18n::t1("Info: {0}", msg) }}{% endblock %}
 {% block sortstyle %}{% endblock %}
 
 {% block subscriptions %}

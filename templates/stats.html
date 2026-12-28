@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "utils.html" as utils %}
 
-{% block title %}Reading Stats{% endblock %}
+{% block title %}{{ crate::i18n::t("Reading Stats") }}{% endblock %}
 
 {% block subscriptions %}
   {% call utils::sub_list("") %}
@@ -10,54 +10,54 @@
 {% block body %}
 <div id="stats_page">
   <div class="stats_header">
-    <h1>Reading Stats</h1>
+    <h1>{{ crate::i18n::t("Reading Stats") }}</h1>
   </div>
 
   <div class="stats_section">
-    <h2>Reading activity</h2>
+    <h2>{{ crate::i18n::t("Reading activity") }}</h2>
     <div class="stats_grid">
       <div class="stats_card">
         <div class="stats_card_value">{{ stats.today_read }}</div>
-        <div class="stats_card_label">Read today</div>
+        <div class="stats_card_label">{{ crate::i18n::t("Read today") }}</div>
       </div>
       <div class="stats_card">
         <div class="stats_card_value">{{ stats.week_read }}</div>
-        <div class="stats_card_label">This week</div>
+        <div class="stats_card_label">{{ crate::i18n::t("This week") }}</div>
       </div>
       <div class="stats_card">
         <div class="stats_card_value">{{ stats.month_read }}</div>
-        <div class="stats_card_label">This month</div>
+        <div class="stats_card_label">{{ crate::i18n::t("This month") }}</div>
       </div>
     </div>
   </div>
 
   <div class="stats_section">
-    <h2>All time</h2>
+    <h2>{{ crate::i18n::t("All time") }}</h2>
     <div class="stats_grid">
       <div class="stats_card">
         <div class="stats_card_value">{{ stats.total_seen }}</div>
-        <div class="stats_card_label">Posts seen</div>
+        <div class="stats_card_label">{{ crate::i18n::t("Posts seen") }}</div>
       </div>
       <div class="stats_card">
         <div class="stats_card_value">{{ stats.total_read }}</div>
-        <div class="stats_card_label">Posts read</div>
+        <div class="stats_card_label">{{ crate::i18n::t("Posts read") }}</div>
       </div>
       <div class="stats_card">
         <div class="stats_card_value">{{ stats.total_saved }}</div>
-        <div class="stats_card_label">Saved</div>
+        <div class="stats_card_label">{{ crate::i18n::t("Saved") }}</div>
       </div>
       <div class="stats_card">
         <div class="stats_card_value">{{ stats.total_mutes }}</div>
-        <div class="stats_card_label">Mute rules</div>
+        <div class="stats_card_label">{{ crate::i18n::t("Mute rules") }}</div>
       </div>
       <div class="stats_card">
         <div class="stats_card_value">{{ stats.total_channels }}</div>
-        <div class="stats_card_label">Channels</div>
+        <div class="stats_card_label">{{ crate::i18n::t("Channels") }}</div>
       </div>
       {% if stats.total_seen > 0 %}
       <div class="stats_card">
         <div class="stats_card_value">{{ stats.total_read * 100 / stats.total_seen }}%</div>
-        <div class="stats_card_label">Read rate</div>
+        <div class="stats_card_label">{{ crate::i18n::t("Read rate") }}</div>
       </div>
       {% endif %}
     </div>
@@ -65,12 +65,12 @@
 
   {% if !stats.top_communities.is_empty() %}
   <div class="stats_section">
-    <h2>Top communities</h2>
+    <h2>{{ crate::i18n::t("Top communities") }}</h2>
     <ol class="stats_community_list">
       {% for (community, count) in &stats.top_communities %}
       <li>
         <a href="/r/{{ community }}">r/{{ community }}</a>
-        <span class="stats_community_count">{{ count }} posts</span>
+        <span class="stats_community_count">{{ crate::i18n::t1("{0} posts", count) }}</span>
       </li>
       {% endfor %}
     </ol>
@@ -78,11 +78,11 @@
   {% endif %}
 
   <div class="stats_back">
-    <a href="/reader/my-subs">← Back to feed</a>
+    <a href="/reader/my-subs">← {{ crate::i18n::t("Back to feed") }}</a>
     <span style="margin: 0 0.5rem;">·</span>
-    <a href="/mutes">Mutes</a>
+    <a href="/mutes">{{ crate::i18n::t("Mutes") }}</a>
     <span style="margin: 0 0.5rem;">·</span>
-    <a href="/reader/saved">Saved posts</a>
+    <a href="/reader/saved">{{ crate::i18n::t("Saved posts") }}</a>
   </div>
 </div>
 {% endblock %}

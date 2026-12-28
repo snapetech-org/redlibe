@@ -33,15 +33,15 @@
 			{% if !url.starts_with("/r/") %}
 			<section class="home_intro">
 				{% if prefs.subscriptions.is_empty() %}
-				<h1>Popular discussions</h1>
-				<p>Follow a community to make this feed your own.</p>
-				<a class="primary_link" href="/explore">Find a community</a>
+				<h1>{{ crate::i18n::t("Popular discussions") }}</h1>
+				<p>{{ crate::i18n::t("Follow a community to make this feed your own.") }}</p>
+				<a class="primary_link" href="/explore">{{ crate::i18n::t("Find a community") }}</a>
 				{% else %}
-				<h1>Home</h1>
+				<h1>{{ crate::i18n::t("Home") }}</h1>
 				<div class="home_modes">
-					<a href="/new">Latest</a>
-					<a href="/reader/my-subs?preset=catchup&amp;clusters=on">Catch up</a>
-					<a href="/explore">Find more communities</a>
+					<a href="/new">{{ crate::i18n::t("Latest") }}</a>
+					<a href="/reader/my-subs?preset=catchup&amp;clusters=on">{{ crate::i18n::t("Catch up") }}</a>
+					<a href="/explore">{{ crate::i18n::t("Find more communities") }}</a>
 				</div>
 				{% endif %}
 			</section>
@@ -49,7 +49,7 @@
 			<div class="community_heading">
 				<h1>r/{{ sub.name }}</h1>
 				{% call utils::follow(sub.name) %}
-				{% if prefs.logged_in %}<a href="/r/{{ sub.name }}/submit">Create post</a>{% endif %}
+				{% if prefs.logged_in %}<a href="/r/{{ sub.name }}/submit">{{ crate::i18n::t("Create post") }}</a>{% endif %}
 			</div>
 			{% endif %}
 			<form id="sort">
@@ -60,7 +60,7 @@
 						{% call utils::sort(["/r/", sub.name.as_str()].concat(), ["hot", "new", "top", "rising", "controversial"], sort.0) %}
 					{% endif %}
 				</div>
-				{% if sort.0 == "top" || sort.0 == "controversial" %}<select id="timeframe" name="t" title="Timeframe">
+				{% if sort.0 == "top" || sort.0 == "controversial" %}<select id="timeframe" name="t" title="{{ crate::i18n::t("Timeframe") }}">
 					{% call utils::options(sort.1, ["hour", "day", "week", "month", "year", "all"], "day") %}
 				</select>
 				<button id="sort_submit" class="submit">
@@ -76,20 +76,20 @@
 			{% if sub.name.contains("+") %}
 				<form action="/r/{{ sub.name }}/subscribe?redirect={{ redirect_url }}" method="POST">
 					<input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">
-					<button id="multisub" class="subscribe" title="Subscribe to each sub in this multireddit">Subscribe to Multireddit</button>
+					<button id="multisub" class="subscribe" title="{{ crate::i18n::t("Subscribe to each sub in this multireddit") }}">{{ crate::i18n::t("Subscribe to Multireddit") }}</button>
 				</form>
 			{% endif %}
 
 			{% if all_posts_hidden_nsfw %}
-			<center>All posts are hidden because they are NSFW. Enable "Show NSFW posts" in settings to view.</center>
+			<center>{{ crate::i18n::t("All posts are hidden because they are NSFW. Enable \"Show NSFW posts\" in settings to view.") }}</center>
 			{% endif %}
 
 			{% if no_posts %}
-			<center>No posts were found.</center>
+			<center>{{ crate::i18n::t("No posts were found.") }}</center>
 			{% endif %}
 
 			{% if all_posts_filtered %}
-				 <center>(All content on this page has been filtered)</center>
+				 <center>({{ crate::i18n::t("All content on this page has been filtered") }})</center>
 			{% else %}
 			<div id="posts">
 			{% for post in posts %}
@@ -107,11 +107,11 @@
 
 			<footer>
 				{% if !ends.0.is_empty() %}
-				<a href="?sort={{ sort.0 }}&t={{ sort.1 }}&before={{ ends.0 }}" accesskey="P">PREV</a>
+				<a href="?sort={{ sort.0 }}&t={{ sort.1 }}&before={{ ends.0 }}" accesskey="P">{{ crate::i18n::t("PREV") }}</a>
 				{% endif %}
 
 				{% if !ends.1.is_empty() %}
-				<a href="?sort={{ sort.0 }}&t={{ sort.1 }}&after={{ ends.1 }}" accesskey="N">NEXT</a>
+				<a href="?sort={{ sort.0 }}&t={{ sort.1 }}&after={{ ends.1 }}" accesskey="N">{{ crate::i18n::t("NEXT") }}</a>
 				{% endif %}
 			</footer>
 		</div>
@@ -119,25 +119,25 @@
 		{% if is_filtered || (!sub.name.is_empty() && sub.name != "all" && sub.name != "popular" && !sub.name.contains("+")) && prefs.hide_sidebar_and_summary != "on" %}
 		<aside>
 			{% if is_filtered %}
-				<center>(Content from r/{{ sub.name }} has been filtered)</center>
+				<center>{{ crate::i18n::t1("(Content from r/{0} has been filtered)", sub.name) }}</center>
 			{% endif %}
 			{% if !sub.name.is_empty() && sub.name != "all" && sub.name != "popular" && !sub.name.contains("+") %}
 			<details class="panel" id="subreddit">
-				<summary id="subreddit_label">Subreddit</summary>
+				<summary id="subreddit_label">{{ crate::i18n::t("Subreddit") }}</summary>
 				{% if sub.wiki %}
 				<div id="top">
-					<div>Posts</div>
-					<a href="/r/{{ sub.name }}/wiki/index">Wiki</a>
+					<div>{{ crate::i18n::t("Posts") }}</div>
+					<a href="/r/{{ sub.name }}/wiki/index">{{ crate::i18n::t("Wiki") }}</a>
 				</div>
 				{% endif %}
 				<div id="sub_meta">
-					<img loading="lazy" id="sub_icon" src="{{ sub.icon }}" alt="Icon for r/{{ sub.name }}">
+					<img loading="lazy" id="sub_icon" src="{{ sub.icon }}" alt="{{ crate::i18n::t1("Icon for r/{0}", sub.name) }}">
 					<h1 id="sub_title">{{ sub.title }}</h1>
 					<p id="sub_name">r/{{ sub.name }}</p>
 					<p id="sub_description">{{ sub.description }}</p>
 					<div id="sub_details">
-						<label>Members</label>
-						<label>Active</label>
+						<label>{{ crate::i18n::t("Members") }}</label>
+						<label>{{ crate::i18n::t("Active") }}</label>
 						<div title="{{ sub.members.1 }}">{{ sub.members.0 }}</div>
 						<div title="{{ sub.active.1 }}">{{ sub.active.0 }}</div>
 					</div>
@@ -145,18 +145,18 @@
 						<div id="sub_filter">
 							{% if prefs.filters.contains(sub.name) %}
 								<form action="/r/{{ sub.name }}/unfilter?redirect={{ redirect_url }}" method="POST">
-									<button class="unfilter">Unfilter</button>
+									<button class="unfilter">{{ crate::i18n::t("Unfilter") }}</button>
 								</form>
 							{% else %}
 							<form action="/r/{{ sub.name }}/filter?redirect={{ redirect_url }}" method="POST">
-								<button class="filter">Filter</button>
+								<button class="filter">{{ crate::i18n::t("Filter") }}</button>
 							</form>
 							{% endif %}
 						</div>
 						{% if crate::utils::enable_rss() %}
 						<div id="sub_rss">
-                            <a href="/r/{{ sub.name }}.rss" title="RSS feed for r/{{ sub.name }}">
-                                <button class="subscribe">RSS feed</button >
+                            <a href="/r/{{ sub.name }}.rss" title="{{ crate::i18n::t1("RSS feed for {0}", ["r/", sub.name.as_str()].concat()) }}">
+                                <button class="subscribe">{{ crate::i18n::t("RSS feed") }}</button >
                             </a>
 						</div>
 						{% endif %}
@@ -164,11 +164,11 @@
 				</div>
 			</details>
 			<details class="panel" id="sidebar">
-				<summary id="sidebar_label">Sidebar</summary>
+				<summary id="sidebar_label">{{ crate::i18n::t("Sidebar") }}</summary>
 				<div id="sidebar_contents">
 					{{ sub.info|safe }}
 					{# <hr>
-					<h2>Moderators</h2>
+					<h2>{{ crate::i18n::t("Moderators") }}</h2>
 					<br>
 					<ul>
 					{% for moderator in sub.moderators %}

@@ -118,7 +118,7 @@
 
 .skip-link {
     position: fixed;
-    left: 12px;
+    inset-inline-start: 12px;
     top: 8px;
     z-index: 1001;
     padding: 8px 10px;
@@ -230,14 +230,14 @@ nav #code > svg {
 
 nav #logo {
     white-space: nowrap;
-    margin-right: 5px;
+    margin-inline-end: 5px;
     flex-grow: 1;
     flex-basis: 0;
     min-width: 0;
 }
 
 nav #links {
-    margin-left: 10px;
+    margin-inline-start: 10px;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -272,7 +272,7 @@ figcaption {
 
 #settings_link {
     opacity: 0.8;
-    margin-left: 10px;
+    margin-inline-start: 10px;
 }
 
 #logged_in_user {
@@ -314,7 +314,7 @@ nav #links > a:hover,
     width: 100vw;
     height: 100vh;
     bottom: 0;
-    right: 0;
+    inset-inline-end: 0;
     visibility: hidden;
     transition: all 0.1s ease-in-out;
     z-index: 2;
@@ -408,7 +408,7 @@ nav #links > a:hover,
 }
 
 #code {
-    margin-left: 10px;
+    margin-inline-start: 10px;
 }
 
 main {
@@ -471,7 +471,7 @@ main > * > footer {
 }
 
 main > * > footer > a {
-    margin-right: 5px;
+    margin-inline-end: 5px;
 }
 
 /* / Footer in content block. */
@@ -556,7 +556,7 @@ aside {
 #sidebar_label,
 #subreddit_label {
     padding: 10px;
-    text-align: left;
+    text-align: start;
 }
 
 #user_icon,
@@ -578,7 +578,7 @@ aside {
 #user_description,
 #sub_description {
     margin: 0 15px;
-    text-align: left;
+    text-align: start;
     overflow-wrap: anywhere;
 }
 
@@ -689,14 +689,14 @@ aside {
 @media screen and (min-width: 801px) {
     nav #feeds {
         position: fixed;
-        left: 0;
+        inset-inline-start: 0;
         top: var(--nav-h, 50px);
         width: 160px;
         height: calc(100vh - var(--nav-h, 50px));
         z-index: 11;
         background: var(--outside);
         border: none;
-        border-right: 1px solid var(--highlighted);
+        border-inline-end: 1px solid var(--highlighted);
         border-radius: 0;
         box-shadow: 2px 0 12px rgba(0, 0, 0, 0.14);
         display: flex;
@@ -734,10 +734,10 @@ aside {
     /* Push main content and footer to the right of sidebar.
        Only when sidebar is present (JS adds .has-sidebar to body). */
     body.has-sidebar #main-content {
-        margin-left: 160px;
+        margin-inline-start: 160px;
     }
     body.has-sidebar footer {
-        margin-left: 160px;
+        margin-inline-start: 160px;
     }
 }
 
@@ -788,7 +788,7 @@ aside {
 
 #user_dropdown {
     position: absolute;
-    right: 0;
+    inset-inline-end: 0;
     display: flex;
     flex-direction: column;
     min-width: 160px;
@@ -860,7 +860,7 @@ aside {
     cursor: pointer;
     padding: 10px 0;
     font: inherit;
-    text-align: left;
+    text-align: start;
 }
 
 .switch-form button:hover {
@@ -972,7 +972,7 @@ select,
 }
 
 #search {
-    border-right: 2px var(--outside) solid;
+    border-inline-end: 2px var(--outside) solid;
     flex-grow: 1;
     min-width: 0;
 }
@@ -984,7 +984,7 @@ select,
 #inside {
     display: flex;
     align-items: center;
-    border-right: 2px var(--outside) solid;
+    border-inline-end: 2px var(--outside) solid;
     padding: 0 10px;
     max-width: 50%;
     min-width: 0;
@@ -992,7 +992,7 @@ select,
 }
 
 #restrict_sr {
-    margin-right: 5px;
+    margin-inline-end: 5px;
 }
 
 input[type="submit"],
@@ -1027,7 +1027,7 @@ button.submit:hover > svg {
 }
 
 #listing_options + #sort_select {
-    margin-left: 10px;
+    margin-inline-start: 10px;
     border-radius: 5px 0px 0px 5px;
 }
 
@@ -1069,7 +1069,7 @@ button.submit:hover > svg {
 }
 
 .search_widget_divider_box > * {
-    border-right: 2px var(--outside) solid;
+    border-inline-end: 2px var(--outside) solid;
     margin: 0;
 }
 
@@ -1090,7 +1090,7 @@ button.submit:hover > svg {
     .search_widget_divider_box > #search {
         flex: 1;
         min-width: unset;
-        border-right: 0;
+        border-inline-end: 0;
         border-bottom: 2px var(--outside) solid;
     }
 
@@ -1107,12 +1107,12 @@ button.submit:hover > svg {
     }
 
     .search_widget_divider_box > select:last-child {
-        border-right: 0;
+        border-inline-end: 0;
     }
 
     #sort_submit {
         height: auto;
-        border-left: 2px var(--outside) solid;
+        border-inline-start: 2px var(--outside) solid;
     }
 }
 
@@ -1170,7 +1170,7 @@ main > * > footer > a {
 }
 
 .search_subreddit_left:not(:empty) {
-    margin-right: 10px;
+    margin-inline-end: 10px;
 }
 
 .search_subreddit_left img {
@@ -1343,7 +1343,7 @@ body.reader_mode main {
     color: var(--accent);
     grid-area: post_score;
     text-align: center;
-    border-right: 1px solid color-mix(in srgb, var(--outside) 82%, var(--accent) 10%);
+    border-inline-end: 1px solid color-mix(in srgb, var(--outside) 82%, var(--accent) 10%);
     background:
         linear-gradient(180deg, color-mix(in srgb, var(--highlighted) 70%, transparent), transparent 70%);
     transition: 0.2s background;
@@ -1372,7 +1372,7 @@ body.reader_mode main {
 }
 
 .post_header .award {
-    margin-right: 0;
+    margin-inline-end: 0;
 }
 
 .post_subreddit {
@@ -1417,7 +1417,7 @@ body.reader_mode main {
 
 .post_notification.hls_hint {
     margin: 4px 16px 8px 12px;
-    text-align: left;
+    text-align: start;
     font-size: 12px;
     color: color-mix(in srgb, var(--text) 80%, var(--muted) 20%);
     opacity: 0.92;
@@ -1435,7 +1435,7 @@ body.reader_mode main {
     background: var(--accent);
     color: var(--background);
     padding: 4px;
-    margin-right: 5px;
+    margin-inline-end: 5px;
     border-radius: 5px;
     font-size: 12px;
     font-weight: bold;
@@ -1451,7 +1451,7 @@ body.reader_mode main {
 }
 
 .awards .award {
-    margin-right: 2px;
+    margin-inline-end: 2px;
 }
 
 .award {
@@ -1480,7 +1480,7 @@ body.reader_mode main {
 
 .nsfw {
     color: var(--nsfw);
-    margin-left: 5px;
+    margin-inline-start: 5px;
     border: 1px solid var(--nsfw);
     padding: 3px;
     font-size: 12px;
@@ -1490,7 +1490,7 @@ body.reader_mode main {
 
 .spoiler {
     color: var(--spoiler);
-    margin-left: 5px;
+    margin-inline-start: 5px;
     border: 1px solid var(--spoiler);
     padding: 3px;
     font-size: 12px;
@@ -1612,7 +1612,7 @@ body.reader_mode main {
     padding: 10px 12px 10px 14px;
     border-radius: 10px;
     border: 1px solid color-mix(in srgb, var(--outside) 78%, var(--accent) 14%);
-    border-left: 0;
+    border-inline-start: 0;
     background:
         linear-gradient(180deg, color-mix(in srgb, var(--foreground) 82%, var(--background) 18%), color-mix(in srgb, var(--post) 88%, var(--background) 12%));
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
@@ -1625,7 +1625,7 @@ body.reader_mode main {
 .post_body.post_preview::before {
     content: "";
     position: absolute;
-    left: 0;
+    inset-inline-start: 0;
     top: 8px;
     bottom: 8px;
     width: 3px;
@@ -1647,8 +1647,8 @@ body.reader_mode main {
 .post_body img {
     max-width: 100%;
     display: block;
-    margin-left: auto;
-    margin-right: auto;
+    margin-inline-start: auto;
+    margin-inline-end: auto;
 }
 
 .post_poll {
@@ -1658,7 +1658,7 @@ body.reader_mode main {
 
 .poll_option {
     position: relative;
-    margin-right: 15px;
+    margin-inline-end: 15px;
     margin-top: 14px;
     z-index: 0;
     display: flex;
@@ -1675,7 +1675,7 @@ body.reader_mode main {
 }
 
 .poll_option span {
-    margin-left: 8px;
+    margin-inline-start: 8px;
     color: var(--text);
 }
 
@@ -1769,7 +1769,7 @@ body.reader_mode main {
 #comment_count > #sorted_by {
     font-weight: normal;
     opacity: 0.7;
-    margin-right: 7px;
+    margin-inline-end: 7px;
 }
 
 #post_links {
@@ -1780,7 +1780,7 @@ body.reader_mode main {
 }
 
 #post_links > li {
-    margin-right: 15px;
+    margin-inline-end: 15px;
 }
 
 .desktop_item {
@@ -1922,7 +1922,7 @@ body.reader_mode main {
     background: var(--highlighted);
     color: var(--text);
     padding: 5px;
-    margin-right: 5px;
+    margin-inline-end: 5px;
     border-radius: 5px;
     font-size: 12px;
     font-weight: bold;
@@ -1947,7 +1947,7 @@ body.reader_mode main {
 }
 
 .comment:has([id]) .comment_data > * {
-    margin-right: 5px;
+    margin-inline-end: 5px;
 }
 
 .comment:not([id]) .comment_data {
@@ -2006,7 +2006,7 @@ body.reader_mode main {
 
 .deeper_replies {
     color: var(--accent);
-    margin-left: 15px;
+    margin-inline-start: 15px;
 }
 
 ::marker {
@@ -2014,7 +2014,7 @@ body.reader_mode main {
 }
 
 .replies > .comment {
-    margin-left: -20px;
+    margin-inline-start: -20px;
     padding: 5px;
 }
 
@@ -2156,7 +2156,7 @@ summary.comment_data {
     background: color-mix(in srgb, var(--foreground) 86%, var(--post) 14%);
     color: var(--text);
     box-shadow: var(--shadow);
-    margin-left: 0;
+    margin-inline-start: 0;
     text-decoration: none;
 }
 
@@ -2197,7 +2197,7 @@ summary.comment_data {
     align-items: center;
 }
 .settings_search_wrap input {
-    margin-left: 0;
+    margin-inline-start: 0;
     padding: 8px 10px;
     width: 100%;
     border-radius: 8px;
@@ -2237,7 +2237,7 @@ summary.comment_data {
     padding-bottom: 10px;
     margin-bottom: 7px;
     width: 100%;
-    float: left; /* places the legend inside the (invisible) border, instead of vertically centered on top border*/
+    float: inline-start; /* places the legend inside the (invisible) border, instead of vertically centered on top border*/
 }
 
 .prefs-group {
@@ -2275,7 +2275,7 @@ summary.comment_data {
 .prefs select {
     border-radius: 8px;
     box-shadow: var(--shadow);
-    margin-left: 0;
+    margin-inline-start: 0;
     background: var(--foreground);
     border: 1px solid color-mix(in srgb, var(--outside) 65%, var(--accent) 20%);
     min-width: 0;
@@ -2335,7 +2335,7 @@ summary.comment_data {
     display: grid;
     gap: 6px;
     align-content: start;
-    text-align: left;
+    text-align: start;
     padding: 6px;
     border-radius: 10px;
     border: 1px solid color-mix(in srgb, var(--outside) 75%, var(--accent) 20%);
@@ -2390,7 +2390,7 @@ summary.comment_data {
 .settings_profiles_actions input,
 .settings_profiles_actions button {
     min-width: 0;
-    margin-left: 0;
+    margin-inline-start: 0;
 }
 
 .settings_profiles_list {
@@ -2431,7 +2431,7 @@ summary.comment_data {
 }
 
 .settings_profile_buttons button {
-    margin-left: 0;
+    margin-inline-start: 0;
     min-height: 0;
     padding: 4px 8px;
     font-size: 12px;
@@ -2477,7 +2477,7 @@ summary.comment_data {
 
 #power_palette_input {
     width: 100%;
-    margin-left: 0;
+    margin-inline-start: 0;
     border-radius: 8px;
     padding: 10px 12px;
 }
@@ -2611,7 +2611,7 @@ input[type="submit"] {
 }
 
 #settings_subs .unsubscribe {
-    margin-left: 30px;
+    margin-inline-start: 30px;
 }
 
 #settings_subs a {
@@ -2619,7 +2619,7 @@ input[type="submit"] {
 }
 
 #settings_filters .unsubscribe {
-    margin-left: 30px;
+    margin-inline-start: 30px;
 }
 
 #settings_filters a {
@@ -2677,7 +2677,7 @@ input[type="submit"] {
 .md blockquote {
     padding: 10px;
     margin: 4px 0 4px 5px;
-    border-left: 4px solid var(--highlighted);
+    border-inline-start: 4px solid var(--highlighted);
     background: var(--post);
 }
 
@@ -2854,7 +2854,7 @@ th {
 
     nav #links {
         grid-area: links;
-        margin-left: auto;
+        margin-inline-start: auto;
         gap: 2px;
         flex-wrap: wrap;
     }
@@ -2870,8 +2870,8 @@ th {
     }
 
     #sub_list {
-        left: 10px;
-        right: 10px;
+        inset-inline-start: 10px;
+        inset-inline-end: 10px;
         min-width: auto;
     }
 
@@ -2974,14 +2974,14 @@ th {
 
     #inside {
         grid-column: 1 / -1;
-        border-right: 0;
+        border-inline-end: 0;
         border-top: 2px var(--outside) solid;
         max-width: 100%;
     }
 
     #search {
         width: 100%;
-        border-right: 2px var(--outside) solid;
+        border-inline-end: 2px var(--outside) solid;
     }
 }
 
@@ -3023,11 +3023,11 @@ th {
         font-size: 14px;
     }
     .post_footer {
-        margin-left: 15px;
+        margin-inline-start: 15px;
     }
 
     .replies > .comment {
-        margin-left: -12px;
+        margin-inline-start: -12px;
         padding: 5px 0;
     }
 
@@ -3039,18 +3039,18 @@ th {
     }
 
     .line {
-        margin-left: 5px;
+        margin-inline-start: 5px;
     }
 
-    /* .thread { margin-left: -5px; } */
+    /* .thread { margin-inline-start: -5px; } */
     .comment_right {
         padding: 5px 0 10px 2px;
     }
     .comment_author {
-        margin-left: 12px;
+        margin-inline-start: 12px;
     }
     .comment_data {
-        margin-left: 12px;
+        margin-inline-start: 12px;
     }
 
     .user-comment .comment_data {
@@ -3071,7 +3071,7 @@ th {
 
     .user_comment_data_divider .dot {
         display: unset;
-        margin-left: 5px;
+        margin-inline-start: 5px;
     }
 
     .created-in {
@@ -3083,12 +3083,12 @@ th {
         height: 20px;
         font-size: 12px;
         padding: 7px 0px;
-        margin-right: -5px;
+        margin-inline-end: -5px;
         align-content: center;
     }
 
     #post_links > li {
-        margin-right: 10px;
+        margin-inline-end: 10px;
     }
     .post_footer > p > span#upvoted {
         display: none;
@@ -3113,7 +3113,7 @@ th {
 .quality-selector {
     border: 2px var(--outside) solid;
     margin-top: 8px;
-    float: right;
+    float: inline-end;
 }
 
 .quality-selector option {
@@ -3747,7 +3747,7 @@ a.feeds_manage { font-size: 0.9rem; margin-top: 0.5rem; display: inline-block; }
 .compose_form textarea {
     min-height: 120px;
     resize: vertical;
-    padding-right: 3rem;
+    padding-inline-end: 3rem;
 }
 
 .compose_actions {
@@ -3778,7 +3778,7 @@ a.feeds_manage { font-size: 0.9rem; margin-top: 0.5rem; display: inline-block; }
 .textarea-wrapper .emoji-btn {
 	position: absolute;
 	top: 0.5rem;
-	right: 0.5rem;
+	inset-inline-end: 0.5rem;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -3798,7 +3798,7 @@ a.feeds_manage { font-size: 0.9rem; margin-top: 0.5rem; display: inline-block; }
 	display: none;
 	position: absolute;
 	top: 100%;
-	right: 0;
+	inset-inline-end: 0;
 	z-index: 100;
 	background: var(--outside);
 	border: var(--panel-border);
@@ -3837,7 +3837,7 @@ a.feeds_manage { font-size: 0.9rem; margin-top: 0.5rem; display: inline-block; }
     }
 
     .inbox_meta {
-        text-align: right;
+        text-align: end;
         white-space: nowrap;
     }
 }
@@ -3887,8 +3887,8 @@ a.feeds_manage { font-size: 0.9rem; margin-top: 0.5rem; display: inline-block; }
     }
 
     .emoji-picker {
-        right: auto;
-        left: 0;
+        inset-inline-end: auto;
+        inset-inline-start: 0;
     }
 }
 
@@ -3900,8 +3900,8 @@ a.feeds_manage { font-size: 0.9rem; margin-top: 0.5rem; display: inline-block; }
 .edit_comment_details summary { cursor: pointer; color: var(--accent); font-size: 0.9rem; }
 .edit_form { margin-top: 0.5rem; padding: 0.5rem 0; }
 .edit_form textarea { width: 100%; min-height: 80px; padding: 6px; border: 1px solid var(--outside); border-radius: 3px; background: var(--background); color: var(--text); font-family: inherit; }
-.edit_delete_form { margin-left: 0.5rem; }
-.comment_actions .edit_comment_details { margin-left: 0.5rem; display: inline; }
+.edit_delete_form { margin-inline-start: 0.5rem; }
+.comment_actions .edit_comment_details { margin-inline-start: 0.5rem; display: inline; }
 .comment_actions .edit_form { display: block; margin-top: 0.5rem; }
 
 /* ── UX v1 rework ─────────────────────────────────────────── */
@@ -3958,7 +3958,7 @@ a.feeds_manage { font-size: 0.9rem; margin-top: 0.5rem; display: inline-block; }
     font-weight: 700;
     letter-spacing: 0.05em;
     padding: 1px 4px;
-    margin-left: 4px;
+    margin-inline-start: 4px;
     border-radius: 3px;
     background: color-mix(in srgb, var(--accent) 16%, var(--outside) 84%);
     border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
@@ -4220,18 +4220,18 @@ button.submit:active,
 
 /* Feed list links */
 #feed_list > a {
-    transition: background 0.15s ease, padding-left 0.15s ease;
+    transition: background 0.15s ease, padding-inline-start 0.15s ease;
 }
 #feed_list > a:hover {
-    padding-left: 24px;
+    padding-inline-start: 24px;
 }
 
 /* Search subreddit rows */
 a.search_subreddit {
-    transition: background 0.15s ease, padding-left 0.12s ease;
+    transition: background 0.15s ease, padding-inline-start 0.12s ease;
 }
 a.search_subreddit:hover {
-    padding-left: 24px;
+    padding-inline-start: 24px;
     text-decoration: none;
 }
 
@@ -4282,10 +4282,10 @@ main > * > footer > a:active {
         font-size: 13px;
     }
     nav #feed_list > a:hover {
-        padding-left: 18px;
+        padding-inline-start: 18px;
     }
     nav #feed_list > a.selected {
-        padding-left: 14px;
+        padding-inline-start: 14px;
     }
     nav #feed_list > .feeds_manage {
         margin-top: 4px;
@@ -4402,7 +4402,7 @@ main > * > footer > a:active {
     border: 1px solid transparent;
     color: var(--text);
     cursor: pointer;
-    text-align: left;
+    text-align: start;
     transition: background 0.13s ease, border-color 0.13s ease, color 0.13s ease;
 }
 .layout_btn:hover {
@@ -4431,7 +4431,7 @@ main > * > footer > a:active {
     border: 1px solid transparent;
     color: var(--text);
     cursor: pointer;
-    text-align: left;
+    text-align: start;
     transition: background 0.13s ease, border-color 0.13s ease, color 0.13s ease;
     display: flex;
     align-items: center;
@@ -4716,7 +4716,7 @@ main > * > footer > a:active {
 .reader_nav_badge {
     position: absolute;
     top: -4px;
-    right: -8px;
+    inset-inline-end: -8px;
     background: var(--accent);
     color: #fff;
     font-size: 0.6rem;
@@ -4839,7 +4839,7 @@ main > * > footer > a:active {
 .inbox_nav_badge {
 	position: absolute;
 	top: -4px;
-	right: -8px;
+	inset-inline-end: -8px;
 	background: #e05;
 	color: #fff;
 	font-size: 0.6rem;
@@ -4889,7 +4889,7 @@ main > * > footer > a:active {
 	align-items: center;
 }
 .feed_sync_btn {
-	margin-left: auto;
+	margin-inline-start: auto;
 	padding: 0 4px;
 	font-size: 12px;
 	line-height: 16px;
@@ -4940,7 +4940,7 @@ nav.app_nav #logo, nav.app_nav #links { flex: 0 0 auto; margin: 0; width: auto; 
 nav.app_nav #redlib { font-size: 1.35rem; font-weight: 800; letter-spacing: -.04em; }
 nav.app_nav #searchbox { flex: 1 1 20rem; width: auto; min-width: 0; margin: 0 auto; max-width: 44rem; }
 nav.app_nav #searchbox input[type=text] { min-width: 0; width: 100%; }
-nav.app_nav #links { margin-left: auto; }
+nav.app_nav #links { margin-inline-start: auto; }
 nav.app_nav .destinations { flex-wrap: nowrap; gap: .2rem; }
 nav.app_nav .destinations a, nav.app_nav #links > a, nav.app_nav #logged_in_user, .home_modes a, .source_tabs button, .primary_link,
 .welcome button, .follow_btn, .topics a, .welcome summary, nav.app_nav #feeds > summary {
@@ -4991,9 +4991,9 @@ nav.app_nav #add_feed_form { display: flex; flex-wrap: wrap; padding: .3rem; }
 nav.app_nav #add_feed_input { width: 100%; min-width: 0; box-sizing: border-box; }
 nav.app_nav .feed_unsub_btn { min-height: 44px; min-width: 36px; opacity: 1; }
 @media (min-width:801px) {
-	body.has-sidebar #main-content, body.has-sidebar > footer { width: calc(100% - 184px); margin-left: 184px; box-sizing: border-box; }
+	body.has-sidebar #main-content, body.has-sidebar > footer { width: calc(100% - 184px); margin-inline-start: 184px; box-sizing: border-box; }
 	nav.app_nav #feeds { width: 184px; }
-	nav.app_nav #feed_list { width: 100%; left: auto; right: auto; transform: none; }
+	nav.app_nav #feed_list { width: 100%; inset-inline-start: auto; inset-inline-end: auto; transform: none; }
 	nav.app_nav #feeds > summary { pointer-events: none; font-size: .75rem; }
 	nav.app_nav #feed_list, nav.app_nav #feeds { max-width: 184px; }
 }
@@ -5015,7 +5015,7 @@ nav.app_nav .feed_unsub_btn { min-height: 44px; min-width: 36px; opacity: 1; }
 		background: var(--outside); border-top: var(--panel-border); box-sizing: border-box; z-index: 30;
 	}
 	nav.app_nav .destinations a { flex: 1 1 auto; padding: .3rem .12rem; font-size: clamp(.76rem,3.55vw,.94rem); }
-	nav.app_nav #feed_list { position: fixed; left: .5rem; right: .5rem; top: 3.4rem; width: auto; max-width: 25rem; transform: none; max-height: calc(100dvh - 9rem); }
+	nav.app_nav #feed_list { position: fixed; inset-inline-start: .5rem; inset-inline-end: .5rem; top: 3.4rem; width: auto; max-width: 25rem; transform: none; max-height: calc(100dvh - 9rem); }
 	nav.app_nav #feeds { position: static; }
 	body > footer { position: static; width: 100%; box-sizing: border-box; }
 	.post_footer, .post_local_tools, .vote_buttons, .feed_item_meta, #sort_options, #sort, .reader_lens_bar, #reader_header { flex-wrap: wrap; }
@@ -5023,7 +5023,7 @@ nav.app_nav .feed_unsub_btn { min-height: 44px; min-width: 36px; opacity: 1; }
 	.feed_item_body, .feed_item_title, .post_header, .post_footer, .comment_body { max-width: 100%; overflow-wrap: anywhere; }
 	#reader_header, #feed_items { max-width: 100%; box-sizing: border-box; }
 	#main-content .post_header { flex-wrap: wrap; height: auto; }
-	#main-content .comment .replies { margin-right: 0; padding-right: 0; }
+	#main-content .comment .replies { margin-inline-end: 0; padding-inline-end: 0; }
 	#main-content input, #main-content textarea, #main-content select { max-width: 100%; box-sizing: border-box; }
 }
 
@@ -5173,7 +5173,7 @@ body:has(#media-viewer[open]) { overflow: hidden; }
 .nav_language p { font-size: .9rem; color: var(--muted); }
 nav.app_nav .destinations a[lang] { white-space: normal; text-align: center; overflow-wrap: anywhere; min-width: 0; max-width: 8rem; }
 nav.app_nav .destinations[dir=rtl] a { font-size: 1rem; }
-[lang=ar]:not(html) { letter-spacing: normal !important; }
+html:is([lang=ar], [lang=fa], [lang=he], [lang=hi], [lang=bn], [lang=th]) * { letter-spacing: normal !important; }
 @media (max-width:800px) {
 	nav.app_nav .destinations a[lang] { flex-shrink: 1; line-height: 1.2; }
 	nav.app_nav .destinations[dir=rtl] a { font-size: .9rem; }
@@ -5185,3 +5185,7 @@ nav.app_nav .destinations[dir=rtl] a { font-size: 1rem; }
 	nav.app_nav #links > a, nav.app_nav #feeds > summary { max-width: 32vw; white-space: normal; overflow-wrap: anywhere; }
 	#main-content #posts .post .post_header { height: auto; flex-wrap: wrap; }
 }
+
+/* Reddit content keeps its own direction when the interface is right-to-left. */
+[dir=rtl] :is(.post_title, .post_title a, .post_body, .comment_body, .md, .md :is(p, li, h1, h2, h3, h4, blockquote), .feed_title, #sub_title, #sub_description, #user_description, .search_subreddit_description, figcaption p) { unicode-bidi: plaintext; text-align: start; }
+[dir=rtl] :is(code, pre, .md pre) { direction: ltr; unicode-bidi: isolate; text-align: left; }

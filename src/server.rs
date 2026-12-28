@@ -416,57 +416,60 @@ impl Server {
 
 							// Run the route's function
 							let action = !parammed.method().is_safe() && req_headers.get("x-redlibe-action").is_some_and(|v| v == "1");
+							let language = crate::i18n::from_request(&parammed);
 							let func = (found.handler().to_owned().to_owned())(parammed);
-							async move {
-								match func.await {
-									Ok(mut res) => {
-										crate::auth::commit_refresh(&mut res, &req_headers);
-										if action && res.status().is_redirection() {
-											if let Some(target) = res.headers().get(header::LOCATION).cloned() {
-												*res.status_mut() = hyper::StatusCode::NO_CONTENT;
-												*res.body_mut() = Body::empty();
-												res.headers_mut().remove(header::LOCATION);
-												res.headers_mut().remove(header::CONTENT_LENGTH);
-												res.headers_mut().insert("x-redlibe-location", target);
+							crate::i18n::LANGUAGE
+								.scope(language, async move {
+									match func.await {
+										Ok(mut res) => {
+											crate::auth::commit_refresh(&mut res, &req_headers);
+											if action && res.status().is_redirection() {
+												if let Some(target) = res.headers().get(header::LOCATION).cloned() {
+													*res.status_mut() = hyper::StatusCode::NO_CONTENT;
+													*res.body_mut() = Body::empty();
+													res.headers_mut().remove(header::LOCATION);
+													res.headers_mut().remove(header::CONTENT_LENGTH);
+													res.headers_mut().insert("x-redlibe-location", target);
+												}
 											}
-										}
-										if res.headers().get(header::CONTENT_TYPE).is_some_and(|v| v.as_bytes().starts_with(b"text/html")) || action {
-											res.headers_mut().insert(header::CACHE_CONTROL, header::HeaderValue::from_static("private, no-store"));
-										}
-										res.headers_mut().extend(def_headers);
-										if is_head {
-											*res.body_mut() = Body::empty();
-										} else {
-											let _ = compress_response(&req_headers, &mut res).await;
-										}
+											if res.headers().get(header::CONTENT_TYPE).is_some_and(|v| v.as_bytes().starts_with(b"text/html")) || action {
+												res.headers_mut().insert(header::CACHE_CONTROL, header::HeaderValue::from_static("private, no-store"));
+											}
+											res.headers_mut().extend(def_headers);
+											if is_head {
+												*res.body_mut() = Body::empty();
+											} else {
+												let _ = compress_response(&req_headers, &mut res).await;
+											}
 
-										Ok(res)
+											Ok(res)
+										}
+										Err(msg) if action => {
+											let feedback = if msg.starts_with("Reddit: ") {
+												msg
+											} else if msg.contains("429") {
+												crate::i18n::t("Too many requests. Wait a minute, then try again.")
+											} else if msg.contains("403") {
+												crate::i18n::t("This action isn’t allowed here. Check the community rules.")
+											} else if msg.contains("401") || msg.contains("expired") || msg.contains("logged in") || msg.contains("CSRF") {
+												crate::i18n::t("Your session has changed. Sign in again and retry.")
+											} else {
+												crate::i18n::t("Couldn’t confirm this change. Check your connection and try again.")
+											};
+											new_boilerplate(def_headers, req_headers, 422, Body::from(feedback)).await
+										}
+										Err(msg) => new_boilerplate(def_headers, req_headers, 500, if is_head { Body::empty() } else { Body::from(msg) }).await,
 									}
-									Err(msg) if action => {
-										let feedback = if msg.starts_with("Reddit: ") {
-											msg
-										} else if msg.contains("429") {
-											"Too many requests. Wait a minute, then try again.".into()
-										} else if msg.contains("403") {
-											"This action isn’t allowed here. Check the community rules.".into()
-										} else if msg.contains("401") || msg.contains("expired") || msg.contains("logged in") || msg.contains("CSRF") {
-											"Your session has changed. Sign in again and retry.".into()
-										} else {
-											"Couldn’t confirm this change. Check your connection and try again.".into()
-										};
-										new_boilerplate(def_headers, req_headers, 422, Body::from(feedback)).await
-									}
-									Err(msg) => new_boilerplate(def_headers, req_headers, 500, if is_head { Body::empty() } else { Body::from(msg) }).await,
-								}
-							}
-							.boxed()
+								})
+								.boxed()
 						}
 						// No route matched: render our error page instead of raw router error
 						Err(_) => {
 							let req = req;
 							let def_headers = def_headers.clone();
 							let req_headers = req_headers.clone();
-							Box::pin(async move {
+							let language = crate::i18n::from_request(&req);
+							Box::pin(crate::i18n::LANGUAGE.scope(language, async move {
 								match crate::utils::error(req, "Page not found").await {
 									Ok(mut res) => {
 										res.headers_mut().extend(def_headers);
@@ -475,7 +478,7 @@ impl Server {
 									}
 									Err(s) => new_boilerplate(def_headers, req_headers, 500, Body::from(s)).await,
 								}
-							})
+							}))
 							.boxed()
 						}
 					}

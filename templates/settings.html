@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "utils.html" as utils %}
 
-{% block title %}Redlibe Settings{% endblock %}
+{% block title %}{{ crate::i18n::t("Redlibe Settings") }}{% endblock %}
 
 {% block search %}
 {% call utils::search("".to_owned(), "") %}
@@ -9,51 +9,56 @@
 
 {% block content %}
 <div id="settings">
-	<h1>You</h1>
+	<h1>{{ crate::i18n::t("You") }}</h1>
 	<div class="home_modes">
-		{% if prefs.logged_in %}<a href="/user/{{ prefs.username }}">u/{{ prefs.username }}</a><a href="/inbox">Inbox</a>{% else %}<a href="/login">Sign in</a>{% endif %}
-		<a href="/saved">Saved</a><a href="/feeds">Manage feeds</a>
-		{% if crate::smart_feed::has_storage() %}<a href="/channels">Custom channels</a><a href="/mutes">Muted topics</a>{% endif %}
-	</div>
-	<div class="nav_language" hidden>
-		<label for="navigation_language">Navigation language</label>
-		<select id="navigation_language" aria-describedby="nav_scope">
-			<option value="en" lang="en">English</option><option value="fr" lang="fr">Français</option>
-			<option value="es" lang="es">Español</option><option value="ar" lang="ar" dir="rtl">العربية</option>
-		</select>
-		<p id="nav_scope">Changes navigation and search in this browser immediately. Other controls remain in English. Save any pending settings first.</p>
+		{% if prefs.logged_in %}<a href="/user/{{ prefs.username }}">u/{{ prefs.username }}</a><a href="/inbox">{{ crate::i18n::t("Inbox") }}</a>{% else %}<a href="/login">{{ crate::i18n::t("Sign in") }}</a>{% endif %}
+		<a href="/saved">{{ crate::i18n::t("Saved") }}</a><a href="/feeds">{{ crate::i18n::t("Manage feeds") }}</a>
+		{% if crate::smart_feed::has_storage() %}<a href="/channels">{{ crate::i18n::t("Custom channels") }}</a><a href="/mutes">{{ crate::i18n::t("Muted topics") }}</a>{% endif %}
 	</div>
 	<div class="settings_search_wrap">
-		<label for="settings_search">Search settings:</label>
-		<input type="search" id="settings_search" placeholder="Filter by name..." autocomplete="off">
+		<label for="settings_search">{{ crate::i18n::t("Search settings:") }}</label>
+		<input type="search" id="settings_search" placeholder="{{ crate::i18n::t("Filter by name...") }}" autocomplete="off">
 	</div>
-	<p class="helper">These choices apply in this browser. Select Save changes to keep them.</p>
+	<p class="helper">{{ crate::i18n::t("These choices apply in this browser. Select Save changes to keep them.") }}</p>
 	<form action="/settings" method="POST">
 		<div class="prefs">
 			<fieldset>
-				<legend>Appearance</legend>
+				<legend>{{ crate::i18n::t("Language") }}</legend>
 				<div class="prefs-group">
-					<label for="theme">Theme:</label>
+					<label for="language">{{ crate::i18n::t("Interface language:") }}</label>
+					<select name="language" id="language">
+						<option value="" {% if prefs.language == "" %}selected{% endif %}>{{ crate::i18n::t("Use browser language") }}</option>
+						{% for l in crate::i18n::LANGUAGES %}
+						<option value="{{ l.code }}" lang="{{ l.code }}" dir="{{ crate::i18n::direction_of(l.code) }}" {% if prefs.language == l.code %}selected{% endif %}>{{ l.name }}{% if l.name != l.english %} — {{ l.english }}{% endif %}</option>
+						{% endfor %}
+					</select>
+				</div>
+				<p class="helper">{{ crate::i18n::t("Reddit posts and comments stay in their original language.") }}</p>
+			</fieldset>
+			<fieldset>
+				<legend>{{ crate::i18n::t("Appearance") }}</legend>
+				<div class="prefs-group">
+					<label for="theme">{{ crate::i18n::t("Theme:") }}</label>
 					<div class="theme_picker">
 						<select name="theme" id="theme">
 							{% call utils::options(prefs.theme, prefs.available_themes, "system") %}
 						</select>
 						<div class="theme_defaults" hidden>
-							<button type="button" data-quick-theme="system">System</button>
-							<button type="button" data-quick-theme="light">Light</button>
-							<button type="button" data-quick-theme="dark">Dark</button>
+							<button type="button" data-quick-theme="system">{{ crate::i18n::t("System") }}</button>
+							<button type="button" data-quick-theme="light">{{ crate::i18n::t("Light") }}</button>
+							<button type="button" data-quick-theme="dark">{{ crate::i18n::t("Dark") }}</button>
 						</div>
-						<details id="more_themes"><summary>More themes</summary>
+						<details id="more_themes"><summary>{{ crate::i18n::t("More themes") }}</summary>
 							<div class="theme_picker_controls">
-								<div class="theme_view_toggle" role="group" aria-label="Theme list filter">
-									<button type="button" class="theme_view_btn selected" data-theme-view="all" aria-pressed="true">All</button>
-									<button type="button" class="theme_view_btn" data-theme-view="favorites" aria-pressed="false">Favorites</button>
-									<button type="button" class="theme_view_btn" data-theme-view="recent" aria-pressed="false">Recent</button>
+								<div class="theme_view_toggle" role="group" aria-label="{{ crate::i18n::t("Theme list filter") }}">
+									<button type="button" class="theme_view_btn selected" data-theme-view="all" aria-pressed="true">{{ crate::i18n::t("All") }}</button>
+									<button type="button" class="theme_view_btn" data-theme-view="favorites" aria-pressed="false">{{ crate::i18n::t("Favorites") }}</button>
+									<button type="button" class="theme_view_btn" data-theme-view="recent" aria-pressed="false">{{ crate::i18n::t("Recent") }}</button>
 								</div>
-								<button type="button" id="theme_favorite_toggle" class="theme_favorite_toggle">Star selected</button>
+								<button type="button" id="theme_favorite_toggle" class="theme_favorite_toggle">{{ crate::i18n::t("Star selected") }}</button>
 							</div>
-							<p id="theme_empty" role="status" hidden>No themes here yet.</p>
-							<div class="theme_grid" id="theme_grid" role="list" aria-label="Theme previews">
+							<p id="theme_empty" role="status" hidden>{{ crate::i18n::t("No themes here yet.") }}</p>
+							<div class="theme_grid" id="theme_grid" role="list" aria-label="{{ crate::i18n::t("Theme previews") }}">
 							{% for theme in prefs.available_themes %}
 							<button
 								type="button"
@@ -84,195 +89,192 @@
 				</div>
 			</fieldset>
 			<fieldset>
-				<legend>Text and layout</legend>
+				<legend>{{ crate::i18n::t("Text and layout") }}</legend>
 				<div class="prefs-group">
-					<label for="layout">Layout:</label>
+					<label for="layout">{{ crate::i18n::t("Layout:") }}</label>
 					<select name="layout" id="layout">
 						{% call utils::options(prefs.layout, ["card", "clean", "compact"], "card") %}
 					</select>
 				</div>
 				<div class="prefs-group">
-					<label for="wide">Wide UI:</label>
+					<label for="wide">{{ crate::i18n::t("Wide UI:") }}</label>
 					<input type="hidden" value="off" name="wide">
 					<input type="checkbox" name="wide" id="wide" {% if prefs.wide=="on" %}checked{% endif %}>
 				</div>
 				<div class="prefs-group">
-					<label for="font_size">Font size:</label>
+					<label for="font_size">{{ crate::i18n::t("Font size:") }}</label>
 					<select name="font_size" id="font_size">
 						{% call utils::options(prefs.font_size, ["default", "small", "large"], "default") %}
 					</select>
 				</div>
 				<div class="prefs-group">
-					<label for="use_subreddit_theme" title="Use each subreddit's accent color (from Reddit) on that community's page">Use subreddit theme (accent color)</label>
+					<label for="use_subreddit_theme" title="{{ crate::i18n::t("Use each subreddit's accent color (from Reddit) on that community's page") }}">{{ crate::i18n::t("Use subreddit theme (accent color)") }}</label>
 					<input type="hidden" value="off" name="use_subreddit_theme">
 					<input type="checkbox" name="use_subreddit_theme" id="use_subreddit_theme" {% if prefs.use_subreddit_theme=="on" %}checked{% endif %}>
 				</div>
 			</fieldset>
 			<fieldset>
-				<legend>Posts and media</legend>
+				<legend>{{ crate::i18n::t("Posts and media") }}</legend>
 				<div class="prefs-group">
-					<label for="post_sort" title="Applies only to subreddit feeds">Default subreddit post sort:</label>
+					<label for="post_sort" title="{{ crate::i18n::t("Applies only to subreddit feeds") }}">{{ crate::i18n::t("Default subreddit post sort:") }}</label>
 					<select name="post_sort" id="post_sort">
 						{% call utils::options(prefs.post_sort, ["hot", "new", "top", "rising", "controversial"], "hot")
 						%}
 					</select>
 				</div>
 				<div class="prefs-group">
-					<label for="comment_sort">Default comment sort:</label>
+					<label for="comment_sort">{{ crate::i18n::t("Default comment sort:") }}</label>
 					<select name="comment_sort" id="comment_sort">
 						{% call utils::options(prefs.comment_sort, ["confidence", "top", "new", "controversial", "old"],
 						"confidence") %}
 					</select>
 				</div>
 				<div class="prefs-group">
-					<label for="blur_spoiler">Blur spoiler previews:</label>
+					<label for="blur_spoiler">{{ crate::i18n::t("Blur spoiler previews:") }}</label>
 					<input type="hidden" value="off" name="blur_spoiler">
 					<input type="checkbox" name="blur_spoiler" id="blur_spoiler" {% if prefs.blur_spoiler=="on"
 						%}checked{% endif %}>
 				</div>
 				{% if !crate::utils::sfw_only() %}
 				<div class="prefs-group">
-					<label for="show_nsfw">Show NSFW posts:</label>
+					<label for="show_nsfw">{{ crate::i18n::t("Show NSFW posts:") }}</label>
 					<input type="hidden" value="off" name="show_nsfw">
 					<input type="checkbox" name="show_nsfw" id="show_nsfw" {% if prefs.show_nsfw=="on" %}checked{% endif
 						%}>
 				</div>
 				<div class="prefs-group">
-					<label for="blur_nsfw">Blur NSFW previews:</label>
+					<label for="blur_nsfw">{{ crate::i18n::t("Blur NSFW previews:") }}</label>
 					<input type="hidden" value="off" name="blur_nsfw">
 					<input type="checkbox" name="blur_nsfw" id="blur_nsfw" {% if prefs.blur_nsfw=="on" %}checked{% endif
 						%}>
 				</div>
 				{% endif %}
 				<div class="prefs-group">
-					<label for="hide_read" title="Hide posts you have already seen (marked read on scroll)">Hide read posts</label>
+					<label for="hide_read" title="{{ crate::i18n::t("Hide posts you have already seen (marked read on scroll)") }}">{{ crate::i18n::t("Hide read posts") }}</label>
 					<input type="hidden" value="off" name="hide_read">
 					<input type="checkbox" name="hide_read" id="hide_read" {% if prefs.hide_read=="on" %}checked{% endif %}>
 				</div>
 				<div class="prefs-group">
-					<label for="use_hls">Use HLS for videos</label>
+					<label for="use_hls">{{ crate::i18n::t("Use HLS for videos") }}</label>
 					<details id="why_hls">
-						<summary>Why?</summary>
-						<div id="why_hls_body" class="helper">Reddit videos require JavaScript (via HLS.js) to be enabled
-							to be played with audio. Therefore, this toggle lets you either use Redlibe JS-free or
-							utilize this feature.</div>
+						<summary>{{ crate::i18n::t("Why?") }}</summary>
+						<div id="why_hls_body" class="helper">{{ crate::i18n::t("Reddit videos require JavaScript (via HLS.js) to be enabled to be played with audio. Therefore, this toggle lets you either use Redlibe JS-free or utilize this feature.") }}</div>
 					</details>
 					<input type="hidden" value="off" name="use_hls">
 					<input type="checkbox" name="use_hls" id="use_hls" {% if prefs.use_hls=="on" %}checked{% endif %}>
 				</div>
 				<div class="prefs-group">
-					<label for="hide_score">Hide score</label>
+					<label for="hide_score">{{ crate::i18n::t("Hide score") }}</label>
 					<input type="hidden" value="off" name="hide_score">
 					<input type="checkbox" name="hide_score" id="hide_score" {% if prefs.hide_score=="on" %}checked{%
 						endif %}>
 				</div>
 				<div class="prefs-group">
-					<label for="hide_hls_notification">Hide notification about possible HLS usage</label>
+					<label for="hide_hls_notification">{{ crate::i18n::t("Hide notification about possible HLS usage") }}</label>
 					<input type="hidden" value="off" name="hide_hls_notification">
 					<input type="checkbox" name="hide_hls_notification" id="hide_hls_notification" {% if
 						prefs.hide_hls_notification=="on" %}checked{% endif %}>
 				</div>
 				<div class="prefs-group">
-					<label for="hide_awards">Hide awards</label>
+					<label for="hide_awards">{{ crate::i18n::t("Hide awards") }}</label>
 					<input type="hidden" value="off" name="hide_awards">
 					<input type="checkbox" name="hide_awards" id="hide_awards" {% if prefs.hide_awards=="on" %}checked{%
 						endif %}>
 				</div>
 				<div class="prefs-group">
-					<label for="video_quality">Video quality:</label>
+					<label for="video_quality">{{ crate::i18n::t("Video quality:") }}</label>
 					<select name="video_quality" id="video_quality">
 						{% call utils::options(prefs.video_quality, ["best", "medium", "worst"], "best") %}
 					</select>
 				</div>
 				<div class="prefs-group">
-					<label for="autoplay_videos">Autoplay videos</label>
+					<label for="autoplay_videos">{{ crate::i18n::t("Autoplay videos") }}</label>
 					<input type="hidden" value="off" name="autoplay_videos">
 					<input type="checkbox" name="autoplay_videos" id="autoplay_videos" {% if prefs.autoplay_videos=="on"
 						%}checked{% endif %}>
 				</div>
 				<div class="prefs-group">
-					<label for="show_only_media" title="In feeds, show only posts with image, video, gif, or gallery">Show only media posts</label>
+					<label for="show_only_media" title="{{ crate::i18n::t("In feeds, show only posts with image, video, gif, or gallery") }}">{{ crate::i18n::t("Show only media posts") }}</label>
 					<input type="hidden" value="off" name="show_only_media">
 					<input type="checkbox" name="show_only_media" id="show_only_media" {% if prefs.show_only_media=="on" %}checked{% endif %}>
 				</div>
 				<div class="prefs-group">
-					<label for="low_data" title="Prefer smaller preview images in galleries to use less data">Low data (smaller gallery images)</label>
+					<label for="low_data" title="{{ crate::i18n::t("Prefer smaller preview images in galleries to use less data") }}">{{ crate::i18n::t("Low data (smaller gallery images)") }}</label>
 					<input type="hidden" value="off" name="low_data">
 					<input type="checkbox" name="low_data" id="low_data" {% if prefs.low_data=="on" %}checked{% endif %}>
 				</div>
 			</fieldset>
 			<fieldset>
-				<legend>Navigation and privacy</legend>
+				<legend>{{ crate::i18n::t("Navigation and privacy") }}</legend>
 				<div class="prefs-group">
-					<label for="front_page">Front page:</label>
+					<label for="front_page">{{ crate::i18n::t("Front page:") }}</label>
 					<select name="front_page" id="front_page">
 						{% call utils::options(prefs.front_page, ["default", "popular", "all"], "default") %}
 					</select>
 				</div>
 				<div class="prefs-group">
-					<label for="fixed_navbar">Keep navbar fixed</label>
+					<label for="fixed_navbar">{{ crate::i18n::t("Keep navbar fixed") }}</label>
 					<input type="hidden" value="off" name="fixed_navbar">
 					<input type="checkbox" id="fixed_navbar" name="fixed_navbar" {% if prefs.fixed_navbar=="on" %}checked{% endif %}>
 				</div>
 				<div class="prefs-group">
-					<label for="hide_sidebar_and_summary">Hide the summary and sidebar</label>
+					<label for="hide_sidebar_and_summary">{{ crate::i18n::t("Hide the summary and sidebar") }}</label>
 					<input type="hidden" value="off" name="hide_sidebar_and_summary">
 					<input type="checkbox" id="hide_sidebar_and_summary" name="hide_sidebar_and_summary" {% if prefs.hide_sidebar_and_summary=="on"
 						%}checked{% endif %}>
 				</div>
 				<div class="prefs-group">
-					<label for="remove_default_feeds">Remove default feeds</label>
+					<label for="remove_default_feeds">{{ crate::i18n::t("Remove default feeds") }}</label>
 					<input type="hidden" value="off" name="remove_default_feeds">
 					<input type="checkbox" name="remove_default_feeds" id="remove_default_feeds" {% if
 						prefs.remove_default_feeds=="on" %}checked{% endif %}>
 				</div>
 				<div class="prefs-group">
-					<label for="disable_visit_reddit_confirmation">Do not confirm before visiting content on
-						Reddit</label>
+					<label for="disable_visit_reddit_confirmation">{{ crate::i18n::t("Do not confirm before visiting content on Reddit") }}</label>
 					<input type="hidden" value="off" name="disable_visit_reddit_confirmation">
 					<input type="checkbox" id="disable_visit_reddit_confirmation" name="disable_visit_reddit_confirmation" {% if
 						prefs.disable_visit_reddit_confirmation=="on" %}checked{% endif %}>
 				</div>
 				<div class="prefs-group">
-					<label for="history">Remember reading activity in this browser{% if crate::smart_feed::has_storage() %} and Reader on this server{% endif %}</label>
+					<label for="history">{% if crate::smart_feed::has_storage() %}{{ crate::i18n::t("Remember reading activity in this browser and Reader on this server") }}{% else %}{{ crate::i18n::t("Remember reading activity in this browser") }}{% endif %}</label>
 					<input type="hidden" value="off" name="history">
 					<input type="checkbox" id="history" name="history" {% if prefs.history != "off" %}checked{% endif %}>
 				</div>
 				<div class="prefs-group">
-					<label for="enable_offline">Open guest bookmarks offline</label>
+					<label for="enable_offline">{{ crate::i18n::t("Open guest bookmarks offline") }}</label>
 					<input type="hidden" value="off" name="enable_offline">
 					<input type="checkbox" name="enable_offline" id="enable_offline" {% if prefs.enable_offline=="on" %}checked{% endif %}>
 				</div>
 				<div class="prefs-group" id="clear_cache_wrap">
-					<button type="button" id="clear_offline_cache_btn" title="Clear cached static assets (e.g. after enabling offline)">Clear offline cache</button>
+					<button type="button" id="clear_offline_cache_btn" title="{{ crate::i18n::t("Clear cached static assets (e.g. after enabling offline)") }}">{{ crate::i18n::t("Clear offline cache") }}</button>
 				</div>
 			</fieldset>
 			<fieldset>
-				<legend>Content filters</legend>
-				<p class="helper">Hide posts that match any of these (comma-separated).</p>
+				<legend>{{ crate::i18n::t("Content filters") }}</legend>
+				<p class="helper">{{ crate::i18n::t("Hide posts that match any of these (comma-separated).") }}</p>
 				<div class="prefs-group">
-					<label for="filter_keywords">Keyword filter (in title or body):</label>
-					<input type="text" name="filter_keywords" id="filter_keywords" value="{{ prefs.filter_keywords }}" placeholder="word1, word2">
+					<label for="filter_keywords">{{ crate::i18n::t("Keyword filter (in title or body):") }}</label>
+					<input type="text" name="filter_keywords" id="filter_keywords" value="{{ prefs.filter_keywords }}" placeholder="{{ crate::i18n::t("word1, word2") }}">
 				</div>
 				<div class="prefs-group">
-					<label for="filter_flairs">Flair filter (post link flairs):</label>
-					<input type="text" name="filter_flairs" id="filter_flairs" value="{{ prefs.filter_flairs }}" placeholder="Discussion, News">
+					<label for="filter_flairs">{{ crate::i18n::t("Flair filter (post link flairs):") }}</label>
+					<input type="text" name="filter_flairs" id="filter_flairs" value="{{ prefs.filter_flairs }}" placeholder="{{ crate::i18n::t("Discussion, News") }}">
 				</div>
 				<div class="prefs-group">
-					<label for="filter_domains">Domain filter (e.g. example.com):</label>
-					<input type="text" name="filter_domains" id="filter_domains" value="{{ prefs.filter_domains }}" placeholder="twitter.com, youtube.com">
+					<label for="filter_domains">{{ crate::i18n::t("Domain filter (e.g. example.com):") }}</label>
+					<input type="text" name="filter_domains" id="filter_domains" value="{{ prefs.filter_domains }}" placeholder="{{ crate::i18n::t("twitter.com, youtube.com") }}">
 				</div>
 			</fieldset>
 			<div id="device_tools">
-				<button type="button" id="install-app">Install Redlibe</button>
-				<button type="button" id="clear_activity">Clear reading history</button>
+				<button type="button" id="install-app">{{ crate::i18n::t("Install Redlibe") }}</button>
+				<button type="button" id="clear_activity">{{ crate::i18n::t("Clear reading history") }}</button>
 				<p id="device_status" role="status"></p>
 			</div>
 			<input id="save" type="submit" value="Save changes">
 		</div>
 	</form>
 	<div class="prefs" id="settings_subs">
-		<legend>Following</legend><a href="/explore">Find a community</a>
+		<legend>{{ crate::i18n::t("Following") }}</legend><a href="/explore">{{ crate::i18n::t("Find a community") }}</a>
 		{% for sub in prefs.subscriptions %}
 		<div>
 			{% let feed -%}
@@ -281,14 +283,14 @@
 			<a href="/{{ feed }}">{{ feed }}</a>
 			<form action="/r/{{ sub }}/unsubscribe/?redirect=settings" method="POST">
 				<input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">
-				<button class="unsubscribe">{% if prefs.logged_in %}Leave on Reddit{% else %}Unfollow{% endif %}</button>
+				<button class="unsubscribe">{% if prefs.logged_in %}{{ crate::i18n::t("Leave on Reddit") }}{% else %}{{ crate::i18n::t("Unfollow") }}{% endif %}</button>
 			</form>
 		</div>
 		{% endfor %}
 	</div>
 	{% if !prefs.filters.is_empty() %}
 	<div class="prefs" id="settings_filters">
-		<legend>Muted in this browser</legend>
+		<legend>{{ crate::i18n::t("Muted in this browser") }}</legend>
 		{% for sub in prefs.filters %}
 		<div>
 			{% let feed -%}
@@ -296,56 +298,55 @@
 			format!("r/{}", sub) -%}{% endif -%}
 			<a href="/{{ feed }}">{{ feed }}</a>
 			<form action="/r/{{ sub }}/unfilter/?redirect=settings" method="POST">
-				<button class="unfilter">Unmute</button>
+				<button class="unfilter">{{ crate::i18n::t("Unmute") }}</button>
 			</form>
 		</div>
 		{% endfor %}
 	</div>
 	{% endif %}
 
-	<details id="settings_backup"><summary>Profiles, export and restore</summary>
+	<details id="settings_backup"><summary>{{ crate::i18n::t("Profiles, export and restore") }}</summary>
 	<div id="settings_note">
 		{% match prefs.to_urlencoded() %}
 		{% when Ok with (encoded_prefs) %}
 		<input type="hidden" id="current_prefs_urlencoded" value="{{ encoded_prefs }}">
 		{% when Err with (_) %}{% endmatch %}
-		<p><b>Note:</b> settings and subscriptions are saved in browser cookies. Clearing your cookies will reset them.
+		<p>{{ crate::i18n::t("Note: settings and subscriptions are saved in browser cookies. Clearing your cookies will reset them.") }}
 		</p>
 		<br>
 		<div class="settings_export_actions">
-			<a class="settings_action_btn" href="/settings/export-json">Export JSON</a>
-			<a class="settings_action_btn" href="/settings/export-env">Export .env-style</a>
+			<a class="settings_action_btn" href="/settings/export-json">{{ crate::i18n::t("Export JSON") }}</a>
+			<a class="settings_action_btn" href="/settings/export-env">{{ crate::i18n::t("Export .env-style") }}</a>
 		</div>
 		{% match prefs.to_urlencoded() %}
 		{% when Ok with (encoded_prefs) %}
-		<p>You can restore your current settings and subscriptions after clearing your cookies using <a
-				href="/settings/restore/?{{ encoded_prefs }}">this link</a>.</p>
+		<p>{{ crate::i18n::link1("You can restore your current settings and subscriptions after clearing your cookies using <a0>this link</a0>.", ["/settings/restore/?", encoded_prefs.as_str()].concat().as_str())|safe }}</p>
 		<div class="settings_export_actions">
-			<a class="settings_action_btn" href="/settings/restore/?{{ encoded_prefs }}">Open restore link now</a>
+			<a class="settings_action_btn" href="/settings/restore/?{{ encoded_prefs }}">{{ crate::i18n::t("Open restore link now") }}</a>
 		</div>
 		{% when Err with (err) %}
-		<p>There was an error creating your restore link: {{ err }}</p>
-		<p>Please report this issue</p>
+		<p>{{ crate::i18n::t1("There was an error creating your restore link: {0}", err) }}</p>
+		<p>{{ crate::i18n::t("Please report this issue") }}</p>
 		{% endmatch %}
 		<br />
 		<div class="settings_transfer_block">
 			<script src="/copy.js"></script>
-			<label for="bincode_str">Or, export/import here (be sure to save first):</label>
+			<label for="bincode_str">{{ crate::i18n::t("Or, export/import here (be sure to save first):") }}</label>
 			<br />
 			<input type="text" id="bincode_str" name="bincode_str"
 				value="{% match prefs.to_bincode_str() %}{% when Ok with (bincode_str) %}{{ bincode_str }}{% when Err with (err) %}Error: {{ err }}{% endmatch %}"
 				readonly>
-			<button id="copy" class="copy settings_inline_btn">Copy</button>
+			<button id="copy" class="copy settings_inline_btn">{{ crate::i18n::t("Copy") }}</button>
 
 			<br />
 			<form action="/settings/encoded-restore/" method="POST">
 				<input type="text" id="encoded_prefs" name="encoded_prefs" value=""
-					placeholder="Paste your encoded settings here">
-				<button class="import settings_inline_btn" type="submit">Import (encoded)</button>
+					placeholder="{{ crate::i18n::t("Paste your encoded settings here") }}">
+				<button class="import settings_inline_btn" type="submit">{{ crate::i18n::t("Import (encoded)") }}</button>
 			</form>
 			<form action="/settings/import-json" method="POST" style="margin-top:8px">
-				<textarea name="json" rows="4" placeholder="Paste JSON settings here" style="width:100%; max-width:400px"></textarea>
-				<button type="submit" class="settings_inline_btn">Import (JSON)</button>
+				<textarea name="json" rows="4" placeholder="{{ crate::i18n::t("Paste JSON settings here") }}" style="width:100%; max-width:400px"></textarea>
+				<button type="submit" class="settings_inline_btn">{{ crate::i18n::t("Import (JSON)") }}</button>
 			</form>
 		</div>
 	</div>

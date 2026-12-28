@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "utils.html" as utils %}
 
-{% block title %}Inbox - Redlibe{% endblock %}
+{% block title %}{{ crate::i18n::t("Inbox - Redlibe") }}{% endblock %}
 {% block search %}{% call utils::search("", "") %}{% endblock %}
 {% block subscriptions %}{% call utils::sub_list("") %}{% endblock %}
 
@@ -10,22 +10,22 @@
 	<div id="column_one" class="inbox_page">
 		<header class="inbox_page_header">
 			<div>
-				<p class="section_kicker">Messages</p>
-				<h1>Inbox</h1>
+				<p class="section_kicker">{{ crate::i18n::t("Messages") }}</p>
+				<h1>{{ crate::i18n::t("Inbox") }}</h1>
 			</div>
 			<div class="inbox_toolbar">
-				<div class="inbox_tabs" aria-label="Inbox tabs">
-					<a href="/inbox" {% if tab == "inbox" %}class="selected"{% endif %}>All</a>
-					<a href="/inbox?tab=unread" {% if tab == "unread" %}class="selected"{% endif %}>Unread</a>
-					<a href="/inbox?tab=sent" {% if tab == "sent" %}class="selected"{% endif %}>Sent</a>
+				<div class="inbox_tabs" aria-label="{{ crate::i18n::t("Inbox tabs") }}">
+					<a href="/inbox" {% if tab == "inbox" %}class="selected"{% endif %}>{{ crate::i18n::t("All") }}</a>
+					<a href="/inbox?tab=unread" {% if tab == "unread" %}class="selected"{% endif %}>{{ crate::i18n::t("Unread") }}</a>
+					<a href="/inbox?tab=sent" {% if tab == "sent" %}class="selected"{% endif %}>{{ crate::i18n::t("Sent") }}</a>
 				</div>
 				<div class="inbox_tab_actions">
-					<a href="/inbox/compose" class="compose_link">Compose</a>
+					<a href="/inbox/compose" class="compose_link">{{ crate::i18n::t("Compose") }}</a>
 					{% if tab != "sent" %}
-					<form method="POST" action="/inbox/read-all" data-confirm="Mark all Reddit messages as read?">
+					<form method="POST" action="/inbox/read-all" data-confirm="{{ crate::i18n::t("Mark all Reddit messages as read?") }}">
 						<input type="hidden" name="return_to" value="{{ url }}">
 						<input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">
-						<button type="submit" class="mark_all_read">Mark all read</button>
+						<button type="submit" class="mark_all_read">{{ crate::i18n::t("Mark all read") }}</button>
 					</form>
 					{% endif %}
 				</div>
@@ -33,27 +33,27 @@
 		</header>
 		<div class="inbox_list">
 			{% if messages.is_empty() %}
-			<p class="inbox_empty">No messages.</p>
+			<p class="inbox_empty">{{ crate::i18n::t("No messages.") }}</p>
 			{% else %}
 			{% for msg in messages %}
 			<article class="inbox_message {% if msg.new %}unread{% endif %}">
 				<header class="inbox_header">
 					<div class="inbox_subject_row">
-						{% if msg.new %}<span class="inbox_badge">New</span>{% endif %}
+						{% if msg.new %}<span class="inbox_badge">{{ crate::i18n::t("New") }}</span>{% endif %}
 						<span class="inbox_subject">{{ msg.subject }}</span>
 					</div>
 					<span class="inbox_meta">u/{{ msg.author }} · {{ msg.created }}</span>
 				</header>
 				<p class="message_text" dir="auto">{{ msg.body }}</p>
-				{% if msg.context != "" %}<a class="inbox_link" href="{{ msg.context }}">Open discussion</a>{% endif %}
+				{% if msg.context != "" %}<a class="inbox_link" href="{{ msg.context }}">{{ crate::i18n::t("Open discussion") }}</a>{% endif %}
 				{% if tab != "sent" && msg.author != "[deleted]" && (msg.kind == "t1" || msg.kind == "t4") %}
-				<details class="reply_box"><summary class="reply_btn">{% if msg.kind == "t4" %}Reply privately{% else %}Reply publicly{% endif %}</summary>
+				<details class="reply_box"><summary class="reply_btn">{% if msg.kind == "t4" %}{{ crate::i18n::t("Reply privately") }}{% else %}{{ crate::i18n::t("Reply publicly") }}{% endif %}</summary>
 					<form method="post" action="/comment" class="reply_form">
 						<input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">
 						<input type="hidden" name="parent" value="{{ msg.fullname }}">
 						<input type="hidden" name="return_to" value="{{ url }}">
-						<label>Reply to u/{{ msg.author }}<textarea name="text" rows="4" required maxlength="10000"></textarea></label>
-						<button type="submit" class="submit">{% if msg.kind == "t4" %}Send private reply{% else %}Post public reply{% endif %}</button>
+						<label>{{ crate::i18n::t1("Reply to u/{0}", msg.author) }}<textarea name="text" rows="4" required maxlength="10000"></textarea></label>
+						<button type="submit" class="submit">{% if msg.kind == "t4" %}{{ crate::i18n::t("Send private reply") }}{% else %}{{ crate::i18n::t("Post public reply") }}{% endif %}</button>
 					</form>
 				</details>
 				{% endif %}
@@ -64,11 +64,11 @@
 							<input type="hidden" name="return_to" value="{{ url }}">
 							<input type="hidden" name="id" value="{{ msg.fullname }}">
 							<input type="hidden" name="csrf_token" value="{{ prefs.csrf_token }}">
-							<button type="submit" class="mark_read">Mark read</button>
+							<button type="submit" class="mark_read">{{ crate::i18n::t("Mark read") }}</button>
 						</form>
 						{% endif %}
 					</div>
-					{% if msg.kind == "t4" %}<a href="https://www.reddit.com/message/messages/{{ msg.id }}" rel="nofollow noreferrer" class="inbox_link">View on Reddit</a>{% endif %}
+					{% if msg.kind == "t4" %}<a href="https://www.reddit.com/message/messages/{{ msg.id }}" rel="nofollow noreferrer" class="inbox_link">{{ crate::i18n::t("View on Reddit") }}</a>{% endif %}
 				</div>
 			</article>
 			{% endfor %}
@@ -76,7 +76,7 @@
 		</div>
 		{% if !after.is_empty() %}
 		<footer>
-			<a href="/inbox?tab={{ tab }}&after={{ after }}" accesskey="N">NEXT</a>
+			<a href="/inbox?tab={{ tab }}&after={{ after }}" accesskey="N">{{ crate::i18n::t("NEXT") }}</a>
 		</footer>
 		{% endif %}
 	</div>

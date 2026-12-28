@@ -7,6 +7,7 @@ pub mod duplicates;
 pub mod edit;
 pub mod feeds;
 pub mod go;
+pub mod i18n;
 pub mod inbox;
 pub mod instance_info;
 pub mod oauth;

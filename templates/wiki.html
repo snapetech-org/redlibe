@@ -18,8 +18,8 @@
 	<main>
 		<div class="panel" id="column_one">
 			<div id="top">
-				<a href="/r/{{ sub }}">Posts</a>
-				<div>Wiki</div>
+				<a href="/r/{{ sub }}">{{ crate::i18n::t("Posts") }}</a>
+				<div>{{ crate::i18n::t("Wiki") }}</div>
 			</div>
 			<div id="wiki">
 				{{ wiki|safe }}

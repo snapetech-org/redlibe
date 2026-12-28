@@ -118,11 +118,11 @@ pub async fn post(req: Request<Body>) -> Result<Response<Body>, String> {
 		let subreddits_raw = form.get("subreddits").map(|s| s.as_str()).unwrap_or("");
 
 		if !valid_feed_name(&name) {
-			error = "Feed name must be 1–50 characters (letters, numbers, spaces, hyphens, underscores).".to_string();
+			error = crate::i18n::t("Feed name must be 1–50 characters (letters, numbers, spaces, hyphens, underscores).");
 		} else {
 			let subs = parse_subreddits_list(subreddits_raw);
 			if subs.is_empty() {
-				error = "Add at least one subreddit.".to_string();
+				error = crate::i18n::t("Add at least one subreddit.");
 			} else if subs.len() > MAX_SUBS_PER_FEED {
 				error = format!("Maximum {} subreddits per feed.", MAX_SUBS_PER_FEED);
 			} else {

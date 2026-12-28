@@ -670,7 +670,7 @@ fn custom_feed_link(name: &str) -> String {
 }
 
 #[derive(Default, Serialize, Deserialize, Debug, PartialEq, Eq, Clone)]
-#[revisioned(revision = 1)]
+#[revisioned(revision = 2)]
 pub struct Preferences {
 	#[revision(start = 1)]
 	#[serde(skip_serializing, skip_deserializing)]
@@ -773,6 +773,10 @@ pub struct Preferences {
 	#[revision(start = 1)]
 	#[serde(default)]
 	pub low_data: String,
+	/// Interface language code, or empty to follow the browser.
+	#[revision(start = 2)]
+	#[serde(default)]
+	pub language: String,
 }
 
 fn serialize_vec_with_plus<S>(vec: &[String], serializer: S) -> Result<S::Ok, S::Error>
@@ -860,6 +864,7 @@ impl Preferences {
 			history: setting(req, "history"),
 			use_subreddit_theme: setting_or_default(req, "use_subreddit_theme", "on".to_string()),
 			low_data: setting(req, "low_data"),
+			language: setting(req, "language"),
 		}
 	}
 
@@ -1693,11 +1698,11 @@ pub fn time(created: f64) -> (String, String) {
 	};
 
 	if time_delta <= Duration::days(30) {
-		if now < time {
-			rel_time += " left";
+		rel_time = if now < time {
+			crate::i18n::t1("{0} left", rel_time)
 		} else {
-			rel_time += " ago";
-		}
+			crate::i18n::t1("{0} ago", rel_time)
+		};
 	}
 
 	(
@@ -1794,7 +1799,7 @@ pub async fn error(req: Request<Body>, msg: &str) -> Result<Response<Body>, Stri
 		|| msg.contains("temporarily failing repeatedly")
 		|| msg.contains("Reddit is having issues");
 	let body = ErrorTemplate {
-		msg: msg.to_string(),
+		msg: crate::i18n::t(msg),
 		prefs: Preferences::new(&req),
 		url,
 	}
@@ -1814,7 +1819,7 @@ pub async fn error(req: Request<Body>, msg: &str) -> Result<Response<Body>, Stri
 pub async fn info(req: Request<Body>, msg: &str) -> Result<Response<Body>, String> {
 	let url = req.uri().to_string();
 	let body = InfoTemplate {
-		msg: msg.to_string(),
+		msg: crate::i18n::t(msg),
 		prefs: Preferences::new(&req),
 		url,
 	}
@@ -2021,7 +2026,7 @@ mod tests {
 		};
 		let urlencoded = serde_urlencoded::to_string(prefs).expect("Failed to serialize Prefs");
 
-		assert_eq!(urlencoded, "theme=laserwave&front_page=default&layout=compact&wide=on&blur_spoiler=on&show_nsfw=off&blur_nsfw=on&hide_hls_notification=off&video_quality=best&hide_sidebar_and_summary=off&use_hls=on&autoplay_videos=on&fixed_navbar=on&disable_visit_reddit_confirmation=on&comment_sort=confidence&post_sort=top&subscriptions=memes%2Bmildlyinteresting&filters=&hide_awards=off&hide_score=off&remove_default_feeds=off&custom_feeds=&hide_read=&filter_keywords=&filter_flairs=&filter_domains=&font_size=&show_only_media=&enable_offline=&use_subreddit_theme=&low_data=");
+		assert_eq!(urlencoded, "theme=laserwave&front_page=default&layout=compact&wide=on&blur_spoiler=on&show_nsfw=off&blur_nsfw=on&hide_hls_notification=off&video_quality=best&hide_sidebar_and_summary=off&use_hls=on&autoplay_videos=on&fixed_navbar=on&disable_visit_reddit_confirmation=on&comment_sort=confidence&post_sort=top&subscriptions=memes%2Bmildlyinteresting&filters=&hide_awards=off&hide_score=off&remove_default_feeds=off&custom_feeds=&hide_read=&filter_keywords=&filter_flairs=&filter_domains=&font_size=&show_only_media=&enable_offline=&use_subreddit_theme=&low_data=&language=");
 	}
 }
 

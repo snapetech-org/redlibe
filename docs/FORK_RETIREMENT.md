@@ -36,11 +36,13 @@ still advises against general distribution.
 
 ## Languages
 
-Redlib is English only. Redlibe can show 32 navigation and search labels in
-French, Spanish, and Arabic. **Everything else, including settings and editors, is
-still English**, so neither app is properly translated.
+Redlib is English only. Redlibe's interface is available in 34 languages,
+including right-to-left Arabic, Persian and Hebrew. The translations are
+machine drafts that native speakers have not reviewed, and Reddit content stays
+in its original language.
 
-A replacement would need at least those labels in the same three languages.
+A replacement would need translations of the whole interface in the same
+languages.
 
 ## Keeping this page current
 

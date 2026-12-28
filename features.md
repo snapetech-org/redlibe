@@ -36,7 +36,7 @@ Vote, save, submit a link or text post, reply or edit your own writing. Select a
 
 ## Customize
 
-Start with System, Light or Dark in **You**. More themes offers previews, favorites and recent choices. Search settings by name for text size, media and history. Choose the navigation language independently. Other controls and advanced editors remain in English.
+Start with System, Light or Dark in **You**. More themes offers previews, favorites and recent choices. Search settings by name for text size, media and history. Choose the interface language there too; Reddit content stays in its original language.
 
 Turn off Remember reading activity to stop automatic tracking. Clear reading history removes recent searches, remembered comment positions, browser read status and the matching Reader profile’s read and visit records. It preserves explicit bookmarks, archives and mutes. Device preferences and local filters are shared within a browser profile. Use separate profiles when sharing a computer.
 
