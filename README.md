@@ -52,6 +52,10 @@ AGPL-3.0-only — same as upstream Redlib.
 
 ---
 
+## Why this fork exists
+
+See [what Redlib would need before Redlibe could retire](docs/FORK_RETIREMENT.md).
+
 ## Credits
 
 - Upstream [Redlib](https://github.com/redlib-org/redlib) by Matthew Esposito and contributors
