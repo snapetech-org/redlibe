@@ -75,7 +75,7 @@
   "Clear device bookmarks": "기기에 저장된 북마크 지우기",
   "Clear offline cache": "오프라인 캐시 지우기",
   "Clear reading history": "읽기 기록 지우기",
-  "Clear recent searches and reading history for this profile, including Reader on this server? Bookmarks and mutes will stay.": "이 서버의 읽기 모드 기록을 포함해 이 프로필의 최근 검색 기록과 읽기 기록을 지울까요? 북마크와 뮤트 목록은 그대로 유지돼요.",
+  "Clear recent searches and reading history for this profile, including Reader on this server? Bookmarks and mutes will stay.": "이 서버의 Reader도 포함해 이 프로필의 최근 검색 기록과 읽기 기록을 지울까요? 북마크와 뮤트 목록은 그대로 유지돼요.",
   "Close": "닫기",
   "Cluster not found or feed has changed.": "게시물 그룹을 찾을 수 없거나 피드가 변경됐어요.",
   "Clusters": "게시물 그룹",

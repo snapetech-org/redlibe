@@ -252,7 +252,7 @@
   "Invalid SSH user — only alphanumeric, underscores, hyphens allowed": "Недопустимое имя пользователя SSH: разрешены только буквы, цифры, подчёркивания и дефисы",
   "It may be private, removed or no longer available.": "Возможно, доступ ограничен, материал удалён или больше недоступен.",
   "Join on Reddit": "Подписаться на Reddit",
-  "Joined on Reddit": "Вы подписаны на Reddit",
+  "Joined on Reddit": "Вы присоединились на Reddit",
   "Joining a community changes your Reddit subscriptions.": "При вступлении в сообщество список ваших подписок на Reddit изменится.",
   "Karma": "Карма",
   "Keep navbar fixed": "Закрепить панель навигации",

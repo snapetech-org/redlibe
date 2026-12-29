@@ -646,7 +646,7 @@
   "archive": "arxiv",
   "auto-generated if empty": "boş saxlanarsa, avtomatik yaradılır",
   "blank = all": "boş = hamısı",
-  "breaking release": "təcili buraxılış",
+  "breaking release": "uyğunsuz dəyişiklikləri olan buraxılış",
   "comma or newline separated": "vergüllə və ya yeni sətirlə ayır",
   "comma or newline separated; blank = all": "vergüllə və ya yeni sətirlə ayır; boş = hamısı",
   "delete": "sil",
