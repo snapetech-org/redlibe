@@ -21,6 +21,13 @@ Redlibe is a web and desktop reader for Reddit discussions. Start with a topic, 
 
 [Reading and account guide](features.md) · [Hosting](docs/self-hosting.md) · [Desktop](docs/desktop-distribution.md) · [Readiness and remaining checks](docs/READINESS.md)
 
+<table>
+<tr>
+<td width="50%" align="center" valign="top"><a href="docs/readme/custom-feeds.png"><img src="docs/readme/custom-feeds.png" alt="Combine communities into a named feed in Redlibe" width="100%" /></a><br /><sub>Custom feeds</sub></td>
+<td width="50%" align="center" valign="top"><a href="docs/readme/manage-bookmarks.png"><img src="docs/readme/manage-bookmarks.png" alt="Device bookmark export and import options" width="100%" /></a><br /><sub>Manage bookmarks</sub></td>
+</tr>
+</table>
+
 ## Development
 
 Use Rust with Cargo, a C compiler and a working system trust store. Build both binaries from the repository root.
