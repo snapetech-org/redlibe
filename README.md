@@ -1,5 +1,21 @@
 # Redlibe
 
+<p align="center">
+  <a href="https://github.com/snapetech-org/redlibe/actions/workflows/release-build.yml"><img src="https://github.com/snapetech-org/redlibe/actions/workflows/release-build.yml/badge.svg" alt="Release build status"></a>
+  <a href="https://github.com/snapetech-org/redlibe/releases/latest"><img src="https://img.shields.io/github/v/release/snapetech-org/redlibe?sort=date&amp;label=version&amp;color=007ec6" alt="Latest release"></a>
+  <a href="https://github.com/snapetech-org/redlibe/releases"><img src="https://img.shields.io/github/downloads/snapetech-org/redlibe/total?color=007ec6" alt="Release downloads"></a>
+  <br>
+  <a href="https://github.com/snapetech-org/redlibe/releases/latest"><img src="https://img.shields.io/badge/Linux-x64%20%2B%20ARM64-32699b?logo=linux&amp;logoColor=white" alt="Linux x64 + ARM64"></a>
+  <a href="https://github.com/snapetech-org/redlibe/releases/latest"><img src="https://img.shields.io/badge/macOS-Intel%20%2B%20Apple%20silicon-555b66?logo=apple&amp;logoColor=white" alt="macOS Intel + Apple silicon"></a>
+  <a href="https://github.com/snapetech-org/redlibe/releases/latest"><img src="https://img.shields.io/badge/Windows-x64%20%2B%20ARM64-0078D4" alt="Windows x64 + ARM64"></a>
+  <a href="flake.nix"><img src="https://img.shields.io/badge/nix-flake-5267a3?logo=nixos&amp;logoColor=white" alt="nix flake"></a>
+  <br>
+  <a href="compose.yaml"><img src="https://img.shields.io/badge/docker-compose-007ec6?logo=docker&amp;logoColor=white" alt="docker compose"></a>
+  <a href="https://github.com/redlib-org/redlib"><img src="https://img.shields.io/badge/base-Redlib-873aac" alt="base Redlib"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-de5a32" alt="license AGPL-3.0"></a>
+  <a href="https://github.com/snapetech-org/redlibe/issues"><img src="https://img.shields.io/badge/support-issues-5865F2?logo=github&amp;logoColor=white" alt="support issues"></a>
+</p>
+
 Redlibe is a web and desktop reader for Reddit discussions. Start with a topic, follow a community and find a post again in Saved. A server needs working provider access for live discussions. Account actions need an enabled, authorized Reddit sign-in.
 
 <table>
