@@ -6,6 +6,10 @@ Redlibe is a web and desktop reader for Reddit discussions. Start with a topic, 
 
 Try the same discussion in a browser and the desktop reader. Save it, reopen Saved and check which account or device holds that state. If live discussions are empty, verify provider connectivity before clearing local data.
 
+<a href="docs/readme/saved.webp"><img src="docs/readme/saved.webp" width="100%" alt="Redlibe Saved view filtered by the workshop tag with three matching posts" /></a>
+
+[View Saved on a phone](docs/readme/mobile.webp)
+
 ## First visit
 
 1. Open **Explore**, enter a topic such as gardening and choose a community.
