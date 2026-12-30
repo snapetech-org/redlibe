@@ -61,7 +61,17 @@ jobs:
             cargo build --locked --release --bins
             install -m 755 /tmp/target/release/redlib /tmp/target/release/redlib-desktop /tmp/bundle/
             cp README.md LICENSE /tmp/bundle/
-            /tmp/bundle/redlib --help
+            /tmp/bundle/redlib --address 127.0.0.1 --port 18080 &
+            pid=$!
+            trap 'kill "$pid" 2>/dev/null || true' EXIT
+            for i in $(jot 30); do
+              if fetch -q -o /tmp/style.css http://127.0.0.1:18080/style.css; then break; fi
+              kill -0 "$pid"
+              sleep 1
+            done
+            test -s /tmp/style.css
+            kill "$pid"
+            trap - EXIT
             mkdir -p freebsd-out
             tar -czf freebsd-out/package.tar.gz -C /tmp/bundle .
             tar -tzf freebsd-out/package.tar.gz >/dev/null
