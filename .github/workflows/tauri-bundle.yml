@@ -29,6 +29,7 @@ jobs:
       github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.runner_pool == 'public' && (inputs.action == 'verify' || (inputs.action == 'build' && inputs.release_tag != ''))
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         include:
           - os: linux-x64
@@ -55,6 +56,7 @@ jobs:
             runner: macos-15
             target: aarch64-apple-darwin
             sidecar_ext: ""
+    timeout-minutes: 60
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -170,6 +172,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.action == 'build' && inputs.runner_pool == 'public' && startsWith(inputs.release_tag, 'v')
     needs:
       - bundle
+    timeout-minutes: 20
     runs-on: ubuntu-24.04
     steps:
       - name: Post Matrix announcement
